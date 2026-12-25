@@ -32,6 +32,7 @@
 #include "app_ac_auto.h"
 #include "app_radio.h"
 #include "app_ex_i2c.h"
+#include "app_ls027.h"
 #include "app_i2c_scan.h"
 #include "app_vocab.h"
 #include <WiFi.h>
@@ -89,7 +90,7 @@ enum class AppState {
     INFO, // 系统信息 / 内存（字母 i）
     CALENDAR,
     AC_AUTO,    // 空调自动化
-    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS / CC1101 等）
+    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS / CC1101 / LS027 等）
     VOCAB,      // 单词学习
 };
 
@@ -3502,6 +3503,8 @@ void loop() {
         }
         updateHidKeyboardApp();
     }
+
+    pollLs027Vcom();
 
     // 倒计时后台：到期响铃并强制切入 CD 界面
     {

@@ -26,7 +26,7 @@ features:
   - title: Mijia Control
     details: Local Mijia control (lights / fans / purifiers / fryers, etc.) and IR TV/AC remotes
   - title: Grove Peripherals
-    details: Left Grove — FM radio, NFC, GPS, I2C bus scan; Units and Cap LoRa GNSS supported
+    details: Left Grove — FM radio, NFC, GPS, I2C bus scan; Adv rear 14-pin hosts CC1101 and the LS027 memory LCD
   - title: System Info
     details: Uptime, Clock, countdown, stopwatch, battery curve, light / deep sleep
   - title: Utilities

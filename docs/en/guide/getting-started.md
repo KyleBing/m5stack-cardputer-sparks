@@ -32,4 +32,5 @@ The menu paginates with the keyboard arrow keys; no **Fn** needed.
 ## Next Steps
 
 - [App Catalog](/en/apps/) — browse all apps by category  
-- [Global Shortcuts](/en/guide/shortcuts) — back to menu, Help, screenshots, paging, and more
+- [Global Shortcuts](/en/guide/shortcuts) — back to menu, Help, screenshots, paging, and more  
+- [LS027 Memory LCD](/en/dev/ls027-memory-lcd) — adapter wiring and custom-PCB hookup for the 2.7" mono panel; light it from [LS027](/en/apps/ls027)

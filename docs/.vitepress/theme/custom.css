@@ -83,3 +83,24 @@
   margin: 0 auto;
   image-rendering: pixelated;
 }
+
+/* 接线示意图：SVG 自带深色底，正文里按页宽缩放 */
+.vp-doc .wire-fig {
+  margin: 1rem 0 1.35rem;
+}
+
+.vp-doc .wire-fig img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 10px;
+  background: #111418;
+}
+
+.vp-doc .wire-fig figcaption {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
+}

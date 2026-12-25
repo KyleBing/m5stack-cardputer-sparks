@@ -193,6 +193,7 @@ export default defineConfig({
                   { text: 'NFC', link: '/apps/nfc' },
                   { text: 'GPS', link: '/apps/gps' },
                   { text: 'CC1101', link: '/apps/cc1101' },
+                  { text: 'LS027', link: '/apps/ls027' },
                 ],
               },
               {
@@ -238,6 +239,7 @@ export default defineConfig({
             items: [
               { text: '图片处理与烘焙', link: '/dev/images' },
               { text: '内存说明', link: '/dev/memory' },
+              { text: 'LS027 Memory LCD', link: '/dev/ls027-memory-lcd' },
             ],
           },
         ],
@@ -341,6 +343,7 @@ export default defineConfig({
                   { text: 'NFC', link: '/en/apps/nfc' },
                   { text: 'GPS', link: '/en/apps/gps' },
                   { text: 'CC1101', link: '/en/apps/cc1101' },
+                  { text: 'LS027', link: '/en/apps/ls027' },
                 ],
               },
               {
@@ -386,6 +389,7 @@ export default defineConfig({
             items: [
               { text: 'Images & RGB565 Bake', link: '/en/dev/images' },
               { text: 'Memory Notes', link: '/en/dev/memory' },
+              { text: 'LS027 Memory LCD', link: '/en/dev/ls027-memory-lcd' },
             ],
           },
         ],

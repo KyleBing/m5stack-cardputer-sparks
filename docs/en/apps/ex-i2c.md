@@ -2,9 +2,9 @@
 
 Main menu key: `e`
 
-External-module shelf: **I2C** (FM radio, NFC, bus scan) and **UART** (GPS; also Cap LoRa-1262 GNSS on Adv) on the left Grove / Cap bus, plus **SPI** CC1101 on rear EXT14. Up to 8 cards per page; number keys restart at `1` on the current page; letter shortcuts work **from any page**. `ESC` / `GO` returns a child to this shelf; press again on the shelf to return to the main menu.
+External-module shelf: **I2C** (FM radio, NFC, bus scan) and **UART** (GPS; also Cap LoRa-1262 GNSS on Adv) on the left Grove / Cap bus, plus **SPI** CC1101 and the LS027 memory LCD on rear EXT14. Up to 8 cards per page; number keys restart at `1` on the current page; letter shortcuts work **from any page**. `ESC` / `GO` returns a child to this shelf; press again on the shelf to return to the main menu.
 
-This page covers **wiring, behavior, and source APIs** for chips the firmware already drives. Radio: [Radio](./radio). NFC: [NFC](./nfc). GPS: [GPS](./gps). CC1101: [CC1101](./cc1101). Scan: [I2C Scan](./i2c).
+This page covers **wiring, behavior, and source APIs** for chips the firmware already drives. Radio: [Radio](./radio). NFC: [NFC](./nfc). GPS: [GPS](./gps). CC1101: [CC1101](./cc1101). LS027: [LS027](./ls027). Scan: [I2C Scan](./i2c).
 
 ## Screenshots
 
@@ -25,13 +25,14 @@ This page covers **wiring, behavior, and source APIs** for chips the firmware al
 | `3` / `n` | [NFC](./nfc) | Grove I2C | ST25R3916 (Unit NFC) | Read / write 13.56 MHz, NDEF / stored-card emulate, history |
 | `4` / `g` | [GPS](./gps) | Grove UART or Cap UART | AT6668 (Unit / Cap LoRa GNSS) | Live / speed / sky / record; auto-detect source |
 | `5` / `c` | [CC1101](./cc1101) | EXT14 SPI | CC1101 433 MHz 8-pin module | Probe, listen, short packets; wiring if missing |
+| `6` / `l` | [LS027](./ls027) | EXT14 SPI | Sharp LS027B7DH01A | Light the 400×240 memory LCD, test patterns, VCOM |
 
 ## Shortcuts
 
 | Key | Action |
 |-----|--------|
 | `1`–`8` | Open the child on the current page |
-| `r` / `e` / `n` / `g` / `c` | Jump to RADIO / EXI2 / NFC / GPS / CC1101 |
+| `r` / `e` / `n` / `g` / `c` / `l` | Jump to RADIO / EXI2 / NFC / GPS / CC1101 / LS027 |
 | `[` `]` / arrows | Flip the shelf (when there are more than 8 items) |
 | `ESC` / `GO` | Child → shelf → main menu |
 | `h` | Help inside a child (the shelf has none) |
@@ -61,7 +62,13 @@ Fallback: if Grove has no FM chip, Radio retries `M5Cardputer.In_I2C` (EXT **G8=
 
 Shares SPI with microSD; chip-select is separate. Firmware uses FSPI with `SPISettings(2 MHz, MSBFIRST, SPI_MODE0)`.
 
-Count the module header by **1–8**; rear 14-pin numbers follow official Cap-Bus. Full buy notes: [CC1101](./cc1101).
+Count the module header by **1–8**; rear 14-pin numbers follow official Cap-Bus. Full buy notes and diagrams: [CC1101](./cc1101).
+
+<figure class="wire-fig">
+  <img src="/diagrams/cc1101-map.svg" alt="CC1101 module pins mapped to the rear 14-pin header">
+  <figcaption>CC1101: module pins to the rear 14-pin header. VCC must be buck 3.3 V.</figcaption>
+</figure>
+
 
 | Module pin | Name | Rear 14-pin | GPIO | Role |
 |------------|------|-------------|------|------|
@@ -75,6 +82,8 @@ Count the module header by **1–8**; rear 14-pin numbers follow official Cap-Bu
 | **8** | GDO2 | **#13** | **G5** | Optional (wired) |
 
 EXT14 `5VIN` (#2) / `5VOUT` (#6) are 5 V — do not use them as CC1101 VCC.
+
+The same SPI bus can also host a Sharp **LS027B7DH01A** 2.7" memory LCD (5 V supply, 3.3 V logic). Grove `6` / `l` opens [LS027](./ls027) to light it; adapter wiring and a custom-PCB netlist are in [LS027 Memory LCD](/en/dev/ls027-memory-lcd). G5 is also CC1101 optional GDO2 — do not share that pin across both modules at once.
 
 ---
 
@@ -129,9 +138,22 @@ Grove shelf `5` / `c`. Buy a **CC1101 433 MHz SPI 8-pin** module with an antenna
 
 Features: probe chip version, continuous listen, send `CP-<seq>` or typed short text, RX log (RSSI / LQI), set frequency / power / rate / whitening. No chip → `NOT FOUND` plus module pin ↔ EXT14 pin numbers. Leaving the App calls `sleep()`.
 
+### LS027 (2.7" memory LCD)
+
+Grove shelf `6` / `l`. Cardputer-ADV rear 14-pin only. Library: [Adafruit SHARP Memory Display](https://github.com/adafruit/Adafruit_SHARP_Memory_Display). Usage: [LS027](./ls027).
+
+| Item | Value |
+|------|-------|
+| Bus | SPI Mode 0, LSB first, 2 MHz |
+| Port | SCK G40, MOSI G14, SCS G5, DISP G6, 5 V / GND |
+| Framebuffer | 12 KB, allocated after first enter |
+| Source | `include/app_ls027.h`, `src/app_ls027.cpp` |
+
+Enter draws a grid test pattern on the glass; the built-in screen keeps status. `1`–`4` change the pattern. After leaving, DISP goes low and firmware still refreshes to toggle VCOM. Idle refresh pauses while CC1101 is open.
+
 ### I2C scan map (guesses only)
 
-Scan range **8–119** (`0x08`–`0x77`). Green dot = known map, gray = unknown (`--` / `unknown`). The ExI2 table is a **likely Grove / Unit match**, not a driver list. External chips with real drivers are mainly the FM tuners, NFC, GPS, and CC1101.
+Scan range **8–119** (`0x08`–`0x77`). Green dot = known map, gray = unknown (`--` / `unknown`). The ExI2 table is a **likely Grove / Unit match**, not a driver list. External chips with real drivers are mainly the FM tuners, NFC, GPS, CC1101, and LS027.
 
 | Address | Likely chip | Role |
 |---------|-------------|------|
@@ -173,13 +195,13 @@ void leaveExI2cApp();
 void updateExI2cApp();
 void handleExI2cApp(const Keyboard_Class::KeysState& status);
 bool handleExI2cBack();          // child → hub; false if already on hub
-bool closeExI2cHelp();           // delegates Radio / scan / CC1101 / NFC / GPS Help
+bool closeExI2cHelp();           // delegates Radio / scan / CC1101 / NFC / GPS / LS027 Help
 bool isExI2cHelpVisible();
 bool isExI2cRadioActive();       // screenshot slug
 bool isExI2cCc1101Active();
 ```
 
-`main.cpp` calls `handleExI2cBack()` before leaving for the main menu. Leaving the shelf stops Radio, mutes any FM on the bus, and stands by CC1101 / NFC / GPS.
+`main.cpp` calls `handleExI2cBack()` before leaving for the main menu. Leaving the shelf stops Radio, mutes any FM on the bus, stands by CC1101 / NFC / GPS, and blanks LS027 DISP.
 
 ### `app_radio`
 
@@ -377,10 +399,11 @@ See `api/M5Unified.md` (I2C_Class) in the repo for the lower-level list.
 
 ## Usage
 
-1. Main menu `e` opens Grove. Warm-green cards: `1` RADIO, `2` EXI2, `3` NFC, `4` GPS, `5` CC1101.
+1. Main menu `e` opens Grove. Warm-green cards: `1` RADIO, `2` EXI2, `3` NFC, `4` GPS, `5` CC1101, `6` LS027.
 2. **Radio**: plug a ready-made 4-pin board into the left Grove (G2=SDA, G1=SCL); headphones into the module jack. No chip → `NO MOD`. Keys: [Radio](./radio).
 3. **Scan**: open EXI2 after plugging a device, or Hardware Test `8`. `r` rescans. Probing FM addresses may briefly unmute; the App mutes and standbys afterwards.
 4. **NFC**: Unit NFC (ST25R3916) on the left Grove. See [NFC](./nfc).
 5. **GPS**: Grove AT6668 Unit, or Adv + Cap LoRa-1262 GNSS; auto-detect on enter. See [GPS](./gps).
 6. **CC1101**: buy a 433 MHz SPI 8-pin module; wire module pins 1–8 to the matching rear 14-pin numbers; VCC must be 3.3 V. If missing, start from the wiring page. See [CC1101](./cc1101).
-7. Leaving a child or the whole shelf stops FM / NFC / GPS / CC1101 so ports are not left busy.
+7. **LS027**: wire the Sharp 2.7" memory LCD to the Adv rear 14-pin header; entering the App draws a test pattern on the glass. See [LS027](./ls027).
+8. Leaving a child or the whole shelf stops FM / NFC / GPS / CC1101 / LS027 so ports are not left busy.

@@ -32,4 +32,5 @@ Sparks 是跑在 [M5Stack Cardputer](https://docs.m5stack.com/en/core/Cardputer)
 ## 下一步
 
 - [功能目录](/apps/) — 按分类浏览全部 App  
-- [全局快捷键](/guide/shortcuts) — 返回菜单、Help、截图、翻页等
+- [全局快捷键](/guide/shortcuts) — 返回菜单、Help、截图、翻页等  
+- [LS027 Memory LCD](/dev/ls027-memory-lcd) — 外接 2.7" 单色屏的转接与自绘 PCB 接线；点亮见 [LS027](/apps/ls027)

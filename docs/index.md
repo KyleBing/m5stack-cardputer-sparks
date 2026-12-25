@@ -26,7 +26,7 @@ features:
   - title: 米家控制
     details: 米家本地控制（灯 / 风扇 / 净化器 / 炸锅等）与红外 TV/AC 遥控
   - title: Grove 外设
-    details: 左侧 Grove：FM 收音机、NFC 读卡、GPS 定位、I2C 总线扫描；支持 Unit 与 Cap LoRa GNSS
+    details: 左侧 Grove：FM 收音机、NFC 读卡、GPS 定位、I2C 总线扫描；Adv 后 14 口可接 CC1101 与 LS027 Memory LCD
   - title: 系统信息
     details: 运行时长、时钟、倒计时、秒表、电池曲线、浅睡 / 深睡
   - title: 实用工具

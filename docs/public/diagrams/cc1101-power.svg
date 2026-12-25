@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="280" viewBox="0 0 860 280" role="img" aria-label="CC1101 power wiring">
+  <rect width="860" height="280" rx="12" fill="#111418"/>
+  <text x="24" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">CC1101 power  ·  5V → buck → 3.3V</text>
+  <text x="24" y="54" fill="#ef4444" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">EXT14 has no 3.3V pin. Never feed 5V into module VCC.</text>
+  <rect x="24" y="86" width="110" height="48" rx="4" fill="#3f1d1d" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="79" y="106" fill="#ef4444" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#2 5VIN</text>
+  <text x="79" y="124" fill="#ef4444" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">DO NOT USE</text>
+  <rect x="24" y="156" width="110" height="48" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="79" y="176" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#6 5VOUT</text>
+  <text x="79" y="194" fill="#111" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">~5V out</text>
+  <line x1="134" y1="180" x2="210" y2="180" stroke="#eab308" stroke-width="3"/>
+  <rect x="210" y="156" width="150" height="48" rx="4" fill="#2a2410" stroke="#eab308" stroke-width="1.5"/>
+  <text x="285" y="176" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">BUCK 5V→3.3V</text>
+  <text x="285" y="194" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">external module</text>
+  <line x1="360" y1="180" x2="436" y2="180" stroke="#ef4444" stroke-width="3"/>
+  <rect x="436" y="156" width="120" height="48" rx="4" fill="#ef4444" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="496" y="176" fill="#fff" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">3.3V</text>
+  <text x="496" y="194" fill="#fff" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">only this rail</text>
+  <line x1="556" y1="180" x2="632" y2="180" stroke="#ef4444" stroke-width="3"/>
+  <rect x="632" y="156" width="200" height="48" rx="4" fill="#3f1d1d" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="732" y="176" fill="#fff" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">CC1101 pin 2  VCC</text>
+  <text x="732" y="194" fill="#fecaca" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">1.8–3.6V  ·  never 5V</text>
+  <rect x="24" y="222" width="110" height="40" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="79" y="247" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4 GND</text>
+  <line x1="134" y1="242" x2="632" y2="242" stroke="#e5e7eb" stroke-width="3"/>
+  <rect x="632" y="222" width="200" height="40" rx="4" fill="#2a3140" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="732" y="247" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">CC1101 pin 1  GND</text>
+</svg>

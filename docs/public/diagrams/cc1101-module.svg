@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="190" viewBox="0 0 830 190" role="img" aria-label="CC1101 module pinout">
+  <rect width="830" height="190" rx="12" fill="#111418"/>
+  <text x="28" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">CC1101 module 8-pin header</text><text x="28" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Pin 2 VCC must be buck 3.3V. Pin 8 GDO2 is optional.</text><text x="28" y="66" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Count module silkscreen 1–8. Do not guess by wire color.</text>
+  <rect x="28" y="78" width="88" height="78" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="72.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">1</text>
+  <text x="72.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">GND</text>
+  <text x="72.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #4</text>
+  <rect x="126" y="78" width="88" height="78" rx="4" fill="#ef4444" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="170.0" y="100" fill="#fff" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">2</text>
+  <text x="170.0" y="122" fill="#fff" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">VCC</text>
+  <text x="170.0" y="142" fill="#fff" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ 3.3V</text>
+  <rect x="224" y="78" width="88" height="78" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="268.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">3</text>
+  <text x="268.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">GDO0</text>
+  <text x="268.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #14</text>
+  <rect x="322" y="78" width="88" height="78" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="366.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">4</text>
+  <text x="366.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">CSN</text>
+  <text x="366.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #12</text>
+  <rect x="420" y="78" width="88" height="78" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="464.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">5</text>
+  <text x="464.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">SCK</text>
+  <text x="464.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #7</text>
+  <rect x="518" y="78" width="88" height="78" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="562.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">6</text>
+  <text x="562.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">MOSI</text>
+  <text x="562.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #9</text>
+  <rect x="616" y="78" width="88" height="78" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="660.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">7</text>
+  <text x="660.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">MISO</text>
+  <text x="660.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #11</text>
+  <rect x="714" y="78" width="88" height="78" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="758.0" y="100" fill="#111" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">8</text>
+  <text x="758.0" y="122" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">GDO2</text>
+  <text x="758.0" y="142" fill="#111" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">→ #13</text>
+</svg>

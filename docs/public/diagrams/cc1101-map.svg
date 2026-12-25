@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="520" viewBox="0 0 860 520" role="img" aria-label="CC1101 wiring map">
+  <rect width="860" height="520" rx="12" fill="#111418"/>
+  <text x="24" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">CC1101 wiring map</text>
+  <text x="24" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Module pin  →  destination. VCC is not an EXT14 pin.</text>
+  <rect x="24" y="74" width="250" height="420" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="149" y="100" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">CC1101 module</text>
+  <rect x="586" y="74" width="250" height="420" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="711" y="100" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">Cardputer-ADV</text>
+  <rect x="44" y="122" width="210" height="34" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="149" y="144" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">1  GND</text>
+  <line x1="254" y1="139" x2="606" y2="139" stroke="#e5e7eb" stroke-width="2.5"/>
+  <rect x="606" y="122" width="210" height="34" rx="4" fill="#252b36" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="711" y="144" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4 GND</text>
+  <rect x="44" y="166" width="210" height="34" rx="4" fill="#ef4444" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="149" y="188" fill="#fff" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">2  VCC</text>
+  <line x1="254" y1="183" x2="606" y2="183" stroke="#ef4444" stroke-width="2.5"/>
+  <rect x="606" y="166" width="210" height="34" rx="4" fill="#252b36" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="711" y="188" fill="#ef4444" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">BUCK 3.3V</text>
+  <rect x="44" y="210" width="210" height="34" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="232" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">3  GDO0</text>
+  <line x1="254" y1="227" x2="606" y2="227" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="210" width="210" height="34" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="232" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#14 G15</text>
+  <rect x="44" y="254" width="210" height="34" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="276" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">4  CSN</text>
+  <line x1="254" y1="271" x2="606" y2="271" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="254" width="210" height="34" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="276" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#12 G13</text>
+  <rect x="44" y="298" width="210" height="34" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="320" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">5  SCK</text>
+  <line x1="254" y1="315" x2="606" y2="315" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="298" width="210" height="34" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="320" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#7 G40</text>
+  <rect x="44" y="342" width="210" height="34" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="364" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">6  MOSI</text>
+  <line x1="254" y1="359" x2="606" y2="359" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="342" width="210" height="34" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="364" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#9 G14</text>
+  <rect x="44" y="386" width="210" height="34" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="408" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">7  MISO</text>
+  <line x1="254" y1="403" x2="606" y2="403" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="386" width="210" height="34" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="408" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#11 G39</text>
+  <rect x="44" y="430" width="210" height="34" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="149" y="452" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">8  GDO2</text>
+  <line x1="254" y1="447" x2="606" y2="447" stroke="#eab308" stroke-width="2.5"/>
+  <rect x="606" y="430" width="210" height="34" rx="4" fill="#252b36" stroke="#eab308" stroke-width="1.5"/>
+  <text x="711" y="452" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#13 G5</text>
+</svg>

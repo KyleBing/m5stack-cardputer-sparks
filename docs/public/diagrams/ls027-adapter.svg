@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="250" viewBox="0 0 860 250" role="img" aria-label="LS027 adapter stack">
+  <rect width="860" height="250" rx="12" fill="#111418"/>
+  <text x="24" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">Prototype stack: panel → FPC adapter → jumpers → Cardputer</text>
+  <text x="24" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Power off before inserting the FPC. Match gold-finger side to the socket contacts.</text>
+  <rect x="24" y="80" width="200" height="140" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="124" y="112" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">LS027 panel</text>
+  <text x="124" y="136" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">400×240 mono</text>
+  <text x="124" y="168" fill="#22d3ee" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">10P FPC</text>
+  <text x="124" y="192" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">0.5 mm pitch</text>
+  <line x1="224" y1="150" x2="300" y2="150" stroke="#22d3ee" stroke-width="3"/>
+  <rect x="300" y="80" width="230" height="140" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="415" y="112" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">FPC adapter</text>
+  <text x="415" y="136" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">10P 0.5 mm → 2.54 mm</text>
+  <text x="415" y="168" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">pads 1–10</text>
+  <text x="415" y="192" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">no boost on cheap boards</text>
+  <line x1="530" y1="150" x2="606" y2="150" stroke="#22c55e" stroke-width="3"/>
+  <rect x="606" y="80" width="230" height="140" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="721" y="112" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">Cardputer-ADV</text>
+  <text x="721" y="136" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">rear EXT14</text>
+  <text x="721" y="168" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#6 = 5V   #4 = GND</text>
+  <text x="721" y="192" fill="#22c55e" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">SPI: G40 / G14 / G5</text>
+</svg>

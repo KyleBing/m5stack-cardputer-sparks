@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="620" viewBox="0 0 860 620" role="img" aria-label="LS027 wiring map">
+  <rect width="860" height="620" rx="12" fill="#111418"/>
+  <text x="24" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">LS027 adapter wiring map  ·  prototype EXTMODE=L</text>
+  <text x="24" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Adapter pad N = panel FPC pin N. Power from #6 5VOUT, not #2 5VIN.</text>
+  <rect x="24" y="74" width="250" height="520" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="149" y="100" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">Adapter / FPC</text>
+  <rect x="586" y="74" width="250" height="520" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="711" y="100" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">Cardputer-ADV</text>
+  <rect x="44" y="118" width="210" height="36" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="141" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">1  SCLK</text>
+  <line x1="254" y1="136" x2="606" y2="136" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="118" width="210" height="36" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="141" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#7  G40</text>
+  <rect x="44" y="164" width="210" height="36" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="187" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">2  SI</text>
+  <line x1="254" y1="182" x2="606" y2="182" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="164" width="210" height="36" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="187" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#9  G14</text>
+  <rect x="44" y="210" width="210" height="36" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="149" y="233" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">3  SCS</text>
+  <line x1="254" y1="228" x2="606" y2="228" stroke="#22c55e" stroke-width="2.5"/>
+  <rect x="606" y="210" width="210" height="36" rx="4" fill="#252b36" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="233" fill="#22c55e" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#13  G5</text>
+  <rect x="44" y="256" width="210" height="36" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="149" y="279" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">4  EXTCOMIN</text>
+  <line x1="254" y1="274" x2="606" y2="274" stroke="#e5e7eb" stroke-width="2.5"/>
+  <rect x="606" y="256" width="210" height="36" rx="4" fill="#252b36" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="711" y="279" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4  GND</text>
+  <rect x="44" y="302" width="210" height="36" rx="4" fill="#fb923c" stroke="#fb923c" stroke-width="1.5"/>
+  <text x="149" y="325" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">5  DISP</text>
+  <line x1="254" y1="320" x2="606" y2="320" stroke="#fb923c" stroke-width="2.5"/>
+  <rect x="606" y="302" width="210" height="36" rx="4" fill="#252b36" stroke="#fb923c" stroke-width="1.5"/>
+  <text x="711" y="325" fill="#fb923c" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G6 / 3.3V / 5V</text>
+  <rect x="44" y="348" width="210" height="36" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="149" y="371" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">6  VDDA</text>
+  <line x1="254" y1="366" x2="606" y2="366" stroke="#eab308" stroke-width="2.5"/>
+  <rect x="606" y="348" width="210" height="36" rx="4" fill="#252b36" stroke="#eab308" stroke-width="1.5"/>
+  <text x="711" y="371" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#6  5VOUT</text>
+  <rect x="44" y="394" width="210" height="36" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="149" y="417" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">7  VDD</text>
+  <line x1="254" y1="412" x2="606" y2="412" stroke="#eab308" stroke-width="2.5"/>
+  <rect x="606" y="394" width="210" height="36" rx="4" fill="#252b36" stroke="#eab308" stroke-width="1.5"/>
+  <text x="711" y="417" fill="#eab308" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#6  5VOUT</text>
+  <rect x="44" y="440" width="210" height="36" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="149" y="463" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">8  EXTMODE</text>
+  <line x1="254" y1="458" x2="606" y2="458" stroke="#e5e7eb" stroke-width="2.5"/>
+  <rect x="606" y="440" width="210" height="36" rx="4" fill="#252b36" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="711" y="463" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4  GND</text>
+  <rect x="44" y="486" width="210" height="36" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="149" y="509" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">9  VSS</text>
+  <line x1="254" y1="504" x2="606" y2="504" stroke="#e5e7eb" stroke-width="2.5"/>
+  <rect x="606" y="486" width="210" height="36" rx="4" fill="#252b36" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="711" y="509" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4  GND</text>
+  <rect x="44" y="532" width="210" height="36" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="149" y="555" fill="#111" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">10  VSSA</text>
+  <line x1="254" y1="550" x2="606" y2="550" stroke="#e5e7eb" stroke-width="2.5"/>
+  <rect x="606" y="532" width="210" height="36" rx="4" fill="#252b36" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="711" y="555" fill="#e5e7eb" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4  GND</text>
+</svg>

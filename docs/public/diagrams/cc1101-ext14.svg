@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="706" height="280" viewBox="0 0 706 280" role="img" aria-label="CC1101 EXT14 pin map">
+  <rect width="706" height="280" rx="12" fill="#111418"/>
+  <text x="28" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">CC1101 ↔ EXT14</text><text x="28" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">green = required SPI / IRQ    yellow = buck or optional    red = do not use</text><rect x="12" y="42" width="682" height="188" rx="10" fill="#1b2028" stroke="#2a3140"/>
+  <text x="353.0" y="64" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">Rear EXT14  ·  same orientation as the on-device wiring page</text>
+  <rect x="28" y="78" width="86" height="52" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="71.0" y="96" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#14</text>
+  <text x="71.0" y="112" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G15</text>
+  <text x="71.0" y="144" fill="#22c55e" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin3 GDO0</text>
+  <rect x="122" y="78" width="86" height="52" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="165.0" y="96" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#12</text>
+  <text x="165.0" y="112" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G13</text>
+  <text x="165.0" y="144" fill="#22c55e" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin4 CSN</text>
+  <rect x="216" y="78" width="86" height="52" rx="4" fill="#252b36" stroke="#4b5563" stroke-width="1.5"/>
+  <text x="259.0" y="96" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#10</text>
+  <text x="259.0" y="112" fill="#9ca3af" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G9</text>
+  <text x="259.0" y="144" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">SCL</text>
+  <rect x="310" y="78" width="86" height="52" rx="4" fill="#252b36" stroke="#4b5563" stroke-width="1.5"/>
+  <text x="353.0" y="96" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#8</text>
+  <text x="353.0" y="112" fill="#9ca3af" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G8</text>
+  <text x="353.0" y="144" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">SDA</text>
+  <rect x="404" y="78" width="86" height="52" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="447.0" y="96" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#6</text>
+  <text x="447.0" y="112" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">5VOUT</text>
+  <text x="447.0" y="144" fill="#eab308" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">to BUCK</text>
+  <rect x="498" y="78" width="86" height="52" rx="4" fill="#e5e7eb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="541.0" y="96" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#4</text>
+  <text x="541.0" y="112" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">GND</text>
+  <text x="541.0" y="144" fill="#e5e7eb" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin1 GND</text>
+  <rect x="592" y="78" width="86" height="52" rx="4" fill="#ef4444" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="635.0" y="96" fill="#fff" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#2</text>
+  <text x="635.0" y="112" fill="#fff" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">5VIN</text>
+  <text x="635.0" y="144" fill="#ef4444" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">NO / 5VIN</text>
+  <rect x="28" y="148" width="86" height="52" rx="4" fill="#eab308" stroke="#eab308" stroke-width="1.5"/>
+  <text x="71.0" y="166" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#13</text>
+  <text x="71.0" y="182" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G5</text>
+  <text x="71.0" y="214" fill="#eab308" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin8 GDO2</text>
+  <rect x="122" y="148" width="86" height="52" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="165.0" y="166" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#11</text>
+  <text x="165.0" y="182" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G39</text>
+  <text x="165.0" y="214" fill="#22c55e" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin7 MISO</text>
+  <rect x="216" y="148" width="86" height="52" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="259.0" y="166" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#9</text>
+  <text x="259.0" y="182" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G14</text>
+  <text x="259.0" y="214" fill="#22c55e" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin6 MOSI</text>
+  <rect x="310" y="148" width="86" height="52" rx="4" fill="#22c55e" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="353.0" y="166" fill="#111418" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#7</text>
+  <text x="353.0" y="182" fill="#111418" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G40</text>
+  <text x="353.0" y="214" fill="#22c55e" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">pin5 SCK</text>
+  <rect x="404" y="148" width="86" height="52" rx="4" fill="#252b36" stroke="#4b5563" stroke-width="1.5"/>
+  <text x="447.0" y="166" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#5</text>
+  <text x="447.0" y="182" fill="#9ca3af" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G6</text>
+  <text x="447.0" y="214" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">BUSY</text>
+  <rect x="498" y="148" width="86" height="52" rx="4" fill="#252b36" stroke="#4b5563" stroke-width="1.5"/>
+  <text x="541.0" y="166" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#3</text>
+  <text x="541.0" y="182" fill="#9ca3af" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G4</text>
+  <text x="541.0" y="214" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">INT</text>
+  <rect x="592" y="148" width="86" height="52" rx="4" fill="#252b36" stroke="#4b5563" stroke-width="1.5"/>
+  <text x="635.0" y="166" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">#1</text>
+  <text x="635.0" y="182" fill="#9ca3af" font-size="13" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">G3</text>
+  <text x="635.0" y="214" fill="#9ca3af" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="middle">RST</text>
+</svg>
