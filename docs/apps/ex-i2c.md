@@ -2,9 +2,9 @@
 
 主菜单按键：`e`
 
-外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。
+外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS），以及背面 EXT14 的 **SPI**（CC1101）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。
 
-本页说明固件里**已经落地的芯片接线、功能，以及源码 API**。收音机见 [Radio](./radio)；NFC 见 [NFC](./nfc)；GPS 见 [GPS](./gps)；总线扫描见 [I2C 扫描](./i2c)。**CC1101** 驱动源码仍在，选择页入口暂隐藏（未完成）。
+本页说明固件里**已经落地的芯片接线、功能，以及源码 API**。收音机见 [Radio](./radio)；NFC 见 [NFC](./nfc)；GPS 见 [GPS](./gps)；CC1101 见 [CC1101](./cc1101)；总线扫描见 [I2C 扫描](./i2c)。
 
 ## 截图
 
@@ -24,13 +24,14 @@
 | `2` / `e` | [EXI2](./i2c) | Grove I2C | 扫描到的任意地址 | 列地址、猜测芯片名与用途 |
 | `3` / `n` | [NFC](./nfc) | Grove I2C | ST25R3916（Unit NFC） | 读 / 写 13.56 MHz、NDEF / 历史卡模拟、历史 |
 | `4` / `g` | [GPS](./gps) | Grove UART 或 Cap UART | AT6668（Unit / Cap LoRa GNSS） | Live / 速度 / 星图 / 录制；自动探测源 |
+| `5` / `c` | [CC1101](./cc1101) | EXT14 SPI | CC1101 433 MHz 8 针模块 | 探测、监听、短包收发；无模块显示接线 |
 
 ## 快捷键
 
 | 按键 | 作用 |
 |------|------|
 | `1`–`8` | 进入当前页对应子应用 |
-| `r` / `e` / `n` / `g` | 直达 RADIO / EXI2 / NFC / GPS |
+| `r` / `e` / `n` / `g` / `c` | 直达 RADIO / EXI2 / NFC / GPS / CC1101 |
 | `[` `]` / 方向键 | 选择页翻页（超过 8 项时） |
 | `ESC` / `GO` | 子应用 → 选择页 → 主菜单 |
 | `h` | 子应用内 Help（选择页无 Help） |
@@ -60,18 +61,20 @@ Cardputer-ADV 对外有两路常用外设口。Grove 集合把它们放在同一
 
 与 microSD **共用 SPI**，片选独立。固件用 FSPI，`SPISettings(2 MHz, MSBFIRST, SPI_MODE0)`。
 
-| 模块脚 | GPIO | 作用 |
-|--------|------|------|
-| VCC | **3.3 V** | 仅 3.3 V，**禁止接 5V** |
-| GND | GND | 地 |
-| CSN | **G13** | 片选 |
-| SCK | **G40** | SPI 时钟 |
-| MOSI | **G14** | 主机输出 |
-| MISO | **G39** | 主机输入 |
-| GDO0 | **G15** | RX/TX 完成中断 |
-| GDO2 | **G5** | 可选载波侦测（固件已接，RST 未接） |
+模块排针按丝印 **1–8**；后 14 口针号按官方 Cap-Bus。完整购买说明见 [CC1101](./cc1101)。
 
-EXT14 上的 `5VIN` / `5VOUT` 是 5 V，不能给 CC1101 当 VCC。
+| 模块脚 | 模块名 | 后 14 口 | GPIO | 作用 |
+|--------|--------|----------|------|------|
+| **1** | GND | **#4** | GND | 地 |
+| **2** | VCC | **3.3 V** | — | 须外接降压模块；后 14 口 / Grove 都无 3.3 V，**禁止接 5V** |
+| **3** | GDO0 | **#14** | **G15** | RX/TX 完成中断 |
+| **4** | CSN | **#12** | **G13** | 片选 |
+| **5** | SCK | **#7** | **G40** | SPI 时钟 |
+| **6** | MOSI | **#9** | **G14** | 主机输出 |
+| **7** | MISO | **#11** | **G39** | 主机输入 |
+| **8** | GDO2 | **#13** | **G5** | 可选（固件已接） |
+
+EXT14 上的 `5VIN`（#2）/ `5VOUT`（#6）是 5 V，不能给 CC1101 当 VCC。
 
 ---
 
@@ -109,9 +112,9 @@ EXT14 上的 `5VIN` / `5VOUT` 是 5 V，不能给 CC1101 当 VCC。
 
 `FmTuner::begin()` **先探 RDA，再探 TEA**。两颗同时在线时走 RDA。
 
-### CC1101（433 MHz Sub-GHz，入口暂隐藏）
+### CC1101（433 MHz Sub-GHz）
 
-源码与 EXT14 接线仍保留，但 **Grove 选择页暂不显示**（功能未完成）。勿与 Cap LoRa GNSS 同时假定占用 **G13 / G15**。
+Grove 选择页 `5` / `c`。须另购 **CC1101 433M SPI 8 针数传模块**（带天线）。无芯片时显示接线页。勿与 Cap LoRa GNSS 同时占用 **G13 / G15**。操作见 [CC1101](./cc1101)。
 
 | 项 | 值 |
 |----|----|
@@ -119,14 +122,16 @@ EXT14 上的 `5VIN` / `5VOUT` 是 5 V，不能给 CC1101 当 VCC。
 | 口 | EXT14，见上表 |
 | 默认频率 | 433.92 MHz |
 | 可调范围 | 387.00–464.00 MHz，步进 0.25 MHz |
-| 调制 | `begin(freq, 4.8 kbps, 4.8 kHz 频偏, 58 kHz RX BW, 10 dBm, 32 bit 前导)` |
+| 空中速率 | 1.2 / 2.4 / 4.8 / 9.6 / 19.2 kbps |
+| 功率 | −30…10 dBm 档位 |
+| 包长 | 1–32 字节 |
 | 源码 | `include/app_cc1101.h`、`src/app_cc1101.cpp` |
 
-功能（代码已有）：初始化 / 再初始化、发测试包 `CP-<序号>`、监听约 3 s 收包、方向键改频率、500 ms 刷新 RSSI。无芯片显示 `NOT FOUND`。离开 App 时 `standby()`。
+功能：探测芯片版本、连续监听、发 `CP-<序号>` 或自拟短文本、收包日志（RSSI / LQI）、配置频率 / 功率 / 速率 / 白化。无芯片显示 `NOT FOUND` 与模块脚号↔后 14 口针号。离开 App 时 `sleep()`。
 
 ### I2C 扫描地址表（仅猜测）
 
-扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是上列 FM、NFC、GPS（及暂隐藏的 CC1101）。
+扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是上列 FM、NFC、GPS、CC1101。
 
 | 地址 | 猜测芯片 | 用途 |
 |------|----------|------|
@@ -212,15 +217,17 @@ void updateCc1101App();
 void handleCc1101App(const Keyboard_Class::KeysState& status);
 bool closeCc1101Help();
 bool isCc1101HelpVisible();
+bool handleCc1101Back();         // Send / Log / Config / 接线回主界面
 ```
 
 | 按键 | 作用 |
 |------|------|
-| `r` | 按当前频率重新 `begin` |
+| `r` | 重新探测 |
 | `t` | 发送 `CP-<序号>` |
-| `l` | `startReceive()`，约 3 s 超时 |
-| 方向键 | ±0.25 MHz |
-| `h` | 接线与按键 Help |
+| `l` | 连续监听开 / 关 |
+| `s` / `o` / `c` / `w` | 发文本 / 日志 / 配置 / 接线 |
+| 方向键 | Live 改频率；Config 选行 / 改值 |
+| `h` | Help |
 
 ---
 
@@ -335,14 +342,21 @@ uint16_t programId() const;              // PI
 固件用法（不是完整 RadioLib 列表）：
 
 ```cpp
-g_radio.begin(freq_mhz, 4.8f, 4.8f, 58.0f, 10, 32);
+g_radio.begin(freq_mhz, br, freqDev, rxBw, pwr, 32);
 g_radio.setFrequency(freq_mhz);
-g_radio.transmit(payload);
+g_radio.setBitRate(br);
+g_radio.setOutputPower(pwr);
+g_radio.setEncoding(whitening);
+g_radio.transmit(data, len);
 g_radio.startReceive();
 g_radio.available();
+g_radio.getPacketLength();
 g_radio.readData(buf, len);
 g_radio.getRSSI();
+g_radio.getLQI();
+g_radio.getChipVersion();
 g_radio.standby();
+g_radio.sleep();
 ```
 
 ### `m5::I2C_Class`（总线）
@@ -363,9 +377,10 @@ g_radio.standby();
 
 ## 使用说明
 
-1. 主菜单按 `e` 打开 Grove。暖绿卡片：`1` RADIO、`2` EXI2、`3` NFC、`4` GPS（CC1101 入口暂隐藏）。
+1. 主菜单按 `e` 打开 Grove。暖绿卡片：`1` RADIO、`2` EXI2、`3` NFC、`4` GPS、`5` CC1101。
 2. **收音机**：4 pin 成品板插左侧 Grove（G2=SDA、G1=SCL），耳机插模块孔。无芯片显示 `NO MOD`。操作见 [Radio](./radio)。
 3. **扫描**：插上外设后进 EXI2，或 Hardware Test `8`。`r` 再扫。扫 FM 地址可能短暂出声，扫完会 mute + standby。
 4. **NFC**：Unit NFC（ST25R3916）插左侧 Grove。见 [NFC](./nfc)。
 5. **GPS**：Grove AT6668 Unit，或 Adv + Cap LoRa-1262 GNSS；进入时自动探测。见 [GPS](./gps)。
-6. 退出子应用或整个集合时，FM / NFC / GPS 会停总线或关串口，避免占口。
+6. **CC1101**：另购 433 MHz SPI 8 针模块，按模块脚 1–8 接到后 14 口对应针号；VCC 必须 3.3 V。无模块时先看接线页。见 [CC1101](./cc1101)。
+7. 退出子应用或整个集合时，FM / NFC / GPS / CC1101 会停总线或关串口，避免占口。

@@ -2,9 +2,9 @@
 
 Main menu key: `e`
 
-External-module shelf: **I2C** (FM radio, NFC, bus scan) and **UART** (GPS; also Cap LoRa-1262 GNSS on Adv) on the left Grove / Cap bus. Up to 8 cards per page; number keys restart at `1` on the current page; letter shortcuts work **from any page**. `ESC` / `GO` returns a child to this shelf; press again on the shelf to return to the main menu.
+External-module shelf: **I2C** (FM radio, NFC, bus scan) and **UART** (GPS; also Cap LoRa-1262 GNSS on Adv) on the left Grove / Cap bus, plus **SPI** CC1101 on rear EXT14. Up to 8 cards per page; number keys restart at `1` on the current page; letter shortcuts work **from any page**. `ESC` / `GO` returns a child to this shelf; press again on the shelf to return to the main menu.
 
-This page covers **wiring, behavior, and source APIs** for chips the firmware already drives. Radio: [Radio](./radio). NFC: [NFC](./nfc). GPS: [GPS](./gps). Scan: [I2C Scan](./i2c). **CC1101** driver code remains, but the shelf entry is **hidden for now** (unfinished).
+This page covers **wiring, behavior, and source APIs** for chips the firmware already drives. Radio: [Radio](./radio). NFC: [NFC](./nfc). GPS: [GPS](./gps). CC1101: [CC1101](./cc1101). Scan: [I2C Scan](./i2c).
 
 ## Screenshots
 
@@ -24,13 +24,14 @@ This page covers **wiring, behavior, and source APIs** for chips the firmware al
 | `2` / `e` | [EXI2](./i2c) | Grove I2C | any ACK | List addresses with a likely chip name and role |
 | `3` / `n` | [NFC](./nfc) | Grove I2C | ST25R3916 (Unit NFC) | Read / write 13.56 MHz, NDEF / stored-card emulate, history |
 | `4` / `g` | [GPS](./gps) | Grove UART or Cap UART | AT6668 (Unit / Cap LoRa GNSS) | Live / speed / sky / record; auto-detect source |
+| `5` / `c` | [CC1101](./cc1101) | EXT14 SPI | CC1101 433 MHz 8-pin module | Probe, listen, short packets; wiring if missing |
 
 ## Shortcuts
 
 | Key | Action |
 |-----|--------|
 | `1`–`8` | Open the child on the current page |
-| `r` / `e` / `n` / `g` | Jump to RADIO / EXI2 / NFC / GPS |
+| `r` / `e` / `n` / `g` / `c` | Jump to RADIO / EXI2 / NFC / GPS / CC1101 |
 | `[` `]` / arrows | Flip the shelf (when there are more than 8 items) |
 | `ESC` / `GO` | Child → shelf → main menu |
 | `h` | Help inside a child (the shelf has none) |
@@ -60,18 +61,20 @@ Fallback: if Grove has no FM chip, Radio retries `M5Cardputer.In_I2C` (EXT **G8=
 
 Shares SPI with microSD; chip-select is separate. Firmware uses FSPI with `SPISettings(2 MHz, MSBFIRST, SPI_MODE0)`.
 
-| Module pin | GPIO | Role |
-|------------|------|------|
-| VCC | **3.3 V** | 3.3 V only — **never 5 V** |
-| GND | GND | Ground |
-| CSN | **G13** | Chip select |
-| SCK | **G40** | SPI clock |
-| MOSI | **G14** | Host out |
-| MISO | **G39** | Host in |
-| GDO0 | **G15** | RX/TX done IRQ |
-| GDO2 | **G5** | Optional carrier detect (wired; RST is NC) |
+Count the module header by **1–8**; rear 14-pin numbers follow official Cap-Bus. Full buy notes: [CC1101](./cc1101).
 
-EXT14 `5VIN` / `5VOUT` are 5 V — do not use them as CC1101 VCC.
+| Module pin | Name | Rear 14-pin | GPIO | Role |
+|------------|------|-------------|------|------|
+| **1** | GND | **#4** | GND | Ground |
+| **2** | VCC | **3.3 V** | — | External buck required; EXT14 / Grove have no 3.3 V, **never 5 V** |
+| **3** | GDO0 | **#14** | **G15** | RX/TX done IRQ |
+| **4** | CSN | **#12** | **G13** | Chip select |
+| **5** | SCK | **#7** | **G40** | SPI clock |
+| **6** | MOSI | **#9** | **G14** | Host out |
+| **7** | MISO | **#11** | **G39** | Host in |
+| **8** | GDO2 | **#13** | **G5** | Optional (wired) |
+
+EXT14 `5VIN` (#2) / `5VOUT` (#6) are 5 V — do not use them as CC1101 VCC.
 
 ---
 
@@ -109,9 +112,9 @@ Features: tune / hardware seek, mute, output high-Z, bass boost, soft mute, soft
 
 `FmTuner::begin()` **probes RDA first, then TEA**. If both sit on the bus, RDA wins.
 
-### CC1101 (433 MHz Sub-GHz, shelf entry hidden)
+### CC1101 (433 MHz Sub-GHz)
 
-Driver and EXT14 wiring remain, but the **Grove shelf card is hidden** (unfinished). Do not assume **G13 / G15** are free for CC1101 while Cap LoRa GNSS is in use.
+Grove shelf `5` / `c`. Buy a **CC1101 433 MHz SPI 8-pin** module with an antenna. Missing chip shows the wiring page. Do not claim **G13 / G15** for both CC1101 and Cap LoRa GNSS. Usage: [CC1101](./cc1101).
 
 | Item | Value |
 |------|-------|
@@ -119,14 +122,16 @@ Driver and EXT14 wiring remain, but the **Grove shelf card is hidden** (unfinish
 | Port | EXT14, table above |
 | Default frequency | 433.92 MHz |
 | Range | 387.00–464.00 MHz, 0.25 MHz step |
-| Modulation | `begin(freq, 4.8 kbps, 4.8 kHz deviation, 58 kHz RX BW, 10 dBm, 32-bit preamble)` |
+| Air rate | 1.2 / 2.4 / 4.8 / 9.6 / 19.2 kbps |
+| Power | −30…10 dBm steps |
+| Packet | 1–32 bytes |
 | Source | `include/app_cc1101.h`, `src/app_cc1101.cpp` |
 
-Features (code present): init / re-init, send test packet `CP-<seq>`, listen ~3 s, arrow keys change frequency, RSSI refresh every 500 ms. No chip → `NOT FOUND`. Leaving the App calls `standby()`.
+Features: probe chip version, continuous listen, send `CP-<seq>` or typed short text, RX log (RSSI / LQI), set frequency / power / rate / whitening. No chip → `NOT FOUND` plus module pin ↔ EXT14 pin numbers. Leaving the App calls `sleep()`.
 
 ### I2C scan map (guesses only)
 
-Scan range **8–119** (`0x08`–`0x77`). Green dot = known map, gray = unknown (`--` / `unknown`). The ExI2 table is a **likely Grove / Unit match**, not a driver list. External chips with real drivers are mainly the FM tuners, NFC, GPS (and the hidden CC1101).
+Scan range **8–119** (`0x08`–`0x77`). Green dot = known map, gray = unknown (`--` / `unknown`). The ExI2 table is a **likely Grove / Unit match**, not a driver list. External chips with real drivers are mainly the FM tuners, NFC, GPS, and CC1101.
 
 | Address | Likely chip | Role |
 |---------|-------------|------|
@@ -212,15 +217,17 @@ void updateCc1101App();
 void handleCc1101App(const Keyboard_Class::KeysState& status);
 bool closeCc1101Help();
 bool isCc1101HelpVisible();
+bool handleCc1101Back();         // Send / Log / Config / wiring back to home
 ```
 
 | Key | Action |
 |-----|--------|
-| `r` | `begin` again at the current frequency |
+| `r` | Probe again |
 | `t` | Send `CP-<seq>` |
-| `l` | `startReceive()`, ~3 s timeout |
-| Arrows | ±0.25 MHz |
-| `h` | Wiring / key Help |
+| `l` | Continuous listen on / off |
+| `s` / `o` / `c` / `w` | Type / log / config / wiring |
+| Arrows | Live: frequency; Config: row / value |
+| `h` | Help |
 
 ---
 
@@ -335,14 +342,21 @@ Diagnostics: `readRegister` / `writeRegister` only for public registers; writes 
 What this firmware actually calls (not the full RadioLib surface):
 
 ```cpp
-g_radio.begin(freq_mhz, 4.8f, 4.8f, 58.0f, 10, 32);
+g_radio.begin(freq_mhz, br, freqDev, rxBw, pwr, 32);
 g_radio.setFrequency(freq_mhz);
-g_radio.transmit(payload);
+g_radio.setBitRate(br);
+g_radio.setOutputPower(pwr);
+g_radio.setEncoding(whitening);
+g_radio.transmit(data, len);
 g_radio.startReceive();
 g_radio.available();
+g_radio.getPacketLength();
 g_radio.readData(buf, len);
 g_radio.getRSSI();
+g_radio.getLQI();
+g_radio.getChipVersion();
 g_radio.standby();
+g_radio.sleep();
 ```
 
 ### `m5::I2C_Class`
@@ -363,9 +377,10 @@ See `api/M5Unified.md` (I2C_Class) in the repo for the lower-level list.
 
 ## Usage
 
-1. Main menu `e` opens Grove. Warm-green cards: `1` RADIO, `2` EXI2, `3` NFC, `4` GPS (CC1101 entry hidden for now).
+1. Main menu `e` opens Grove. Warm-green cards: `1` RADIO, `2` EXI2, `3` NFC, `4` GPS, `5` CC1101.
 2. **Radio**: plug a ready-made 4-pin board into the left Grove (G2=SDA, G1=SCL); headphones into the module jack. No chip → `NO MOD`. Keys: [Radio](./radio).
 3. **Scan**: open EXI2 after plugging a device, or Hardware Test `8`. `r` rescans. Probing FM addresses may briefly unmute; the App mutes and standbys afterwards.
 4. **NFC**: Unit NFC (ST25R3916) on the left Grove. See [NFC](./nfc).
 5. **GPS**: Grove AT6668 Unit, or Adv + Cap LoRa-1262 GNSS; auto-detect on enter. See [GPS](./gps).
-6. Leaving a child or the whole shelf stops FM / NFC / GPS so ports are not left busy.
+6. **CC1101**: buy a 433 MHz SPI 8-pin module; wire module pins 1–8 to the matching rear 14-pin numbers; VCC must be 3.3 V. If missing, start from the wiring page. See [CC1101](./cc1101).
+7. Leaving a child or the whole shelf stops FM / NFC / GPS / CC1101 so ports are not left busy.

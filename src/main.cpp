@@ -89,7 +89,7 @@ enum class AppState {
     INFO, // 系统信息 / 内存（字母 i）
     CALENDAR,
     AC_AUTO,    // 空调自动化
-    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS 等；CC1101 入口暂隐藏）
+    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS / CC1101 等）
     VOCAB,      // 单词学习
 };
 

@@ -27,12 +27,12 @@ struct ExI2cHubItem {
 
 static constexpr int EXI2C_HUB_ITEMS_PER_PAGE = 8;
 
-// CC1101 入口暂隐藏（功能未完成）；源码与 ExI2cMode::CC1101 仍保留。
 static constexpr ExI2cHubItem EXI2C_HUB_ITEMS[] = {
     {"RADIO", ExI2cMode::RADIO, 'r'},
     {"EXI2", ExI2cMode::SCAN, 'e'},
     {"NFC", ExI2cMode::NFC, 'n'},
     {"GPS", ExI2cMode::GPS, 'g'},
+    {"CC1101", ExI2cMode::CC1101, 'c'},
 };
 static constexpr int EXI2C_HUB_ITEM_COUNT =
     static_cast<int>(sizeof(EXI2C_HUB_ITEMS) / sizeof(EXI2C_HUB_ITEMS[0]));
@@ -223,6 +223,9 @@ void handleExI2cApp(const Keyboard_Class::KeysState& status) {
 bool handleExI2cBack() {
     if (g_mode == ExI2cMode::HUB) {
         return false;
+    }
+    if (g_mode == ExI2cMode::CC1101 && handleCc1101Back()) {
+        return true;
     }
     selectExI2cMode(ExI2cMode::HUB);
     return true;

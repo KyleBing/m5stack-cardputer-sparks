@@ -192,6 +192,7 @@ export default defineConfig({
                   { text: 'Radio 收音机', link: '/apps/radio' },
                   { text: 'NFC', link: '/apps/nfc' },
                   { text: 'GPS', link: '/apps/gps' },
+                  { text: 'CC1101', link: '/apps/cc1101' },
                 ],
               },
               {
@@ -339,6 +340,7 @@ export default defineConfig({
                   { text: 'Radio', link: '/en/apps/radio' },
                   { text: 'NFC', link: '/en/apps/nfc' },
                   { text: 'GPS', link: '/en/apps/gps' },
+                  { text: 'CC1101', link: '/en/apps/cc1101' },
                 ],
               },
               {
