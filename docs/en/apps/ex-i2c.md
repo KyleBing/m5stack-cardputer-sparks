@@ -149,7 +149,7 @@ Grove shelf `6` / `l`. Cardputer-ADV rear 14-pin only. Library: [Adafruit SHARP 
 | Framebuffer | 12 KB, allocated after first enter |
 | Source | `include/app_ls027.h`, `src/app_ls027.cpp` |
 
-Enter draws a grid test pattern on the glass; the built-in screen keeps status. `1`–`4` change the pattern. After leaving, DISP goes low and firmware still refreshes to toggle VCOM. Idle refresh pauses while CC1101 is open.
+Enter draws a grid test pattern on the glass; the built-in screen keeps status. `1`–`9` switch test patterns, fill blocks, snow, and fireworks. `f` shows Adafruit GFX fonts, `t` / `l` / `s` / `d` / `b` clocks, and `p` a stopwatch that reports refresh rate. After leaving, DISP goes low and firmware still refreshes to toggle VCOM. Idle refresh pauses while CC1101 is open.
 
 ### I2C scan map (guesses only)
 

@@ -149,7 +149,7 @@ Grove 选择页 `6` / `l`。仅 Cardputer-ADV 后 14 口。库 [Adafruit SHARP M
 | 帧缓冲 | 12 KB，进入后分配 |
 | 源码 | `include/app_ls027.h`、`src/app_ls027.cpp` |
 
-进入后外接屏出网格测试图；机身显示状态。`1`–`4` 换图。离开 App 后 DISP 拉低，固件仍周期性 refresh 以翻转 VCOM。CC1101 打开时暂停空闲翻转。
+进入后外接屏出网格测试图；机身显示状态。`1`–`9` 换测试图 / 填充块 / 下雪与烟花。`f` 看 Adafruit GFX 字体，`t` / `l` / `s` / `d` / `b` 时钟，`p` 秒表测刷新率。离开 App 后 DISP 拉低，固件仍周期性 refresh 以翻转 VCOM。CC1101 打开时暂停空闲翻转。
 
 ### I2C 扫描地址表（仅猜测）
 

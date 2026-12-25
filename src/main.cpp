@@ -3733,6 +3733,8 @@ void loop() {
     } else if (currentState == AppState::HID_KEYBOARD) {
         // HID 键盘：更密采样 + 排空 BLE 发送队列
         delay(2);
+    } else if (currentState == AppState::EX_I2C_APPS && isExI2cLs027StopwatchActive()) {
+        // LS027 秒表尽量快刷毫秒，主循环不额外 delay
     } else if (currentState != AppState::BMI && currentState != AppState::MIC &&
                currentState != AppState::NEON_FX && currentState != AppState::DICE &&
                currentState != AppState::NEWTON_CRADLE && currentState != AppState::GAMES &&

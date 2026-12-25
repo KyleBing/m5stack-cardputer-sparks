@@ -309,6 +309,10 @@ bool isExI2cCc1101Active() {
     return g_mode == ExI2cMode::CC1101;
 }
 
+bool isExI2cLs027StopwatchActive() {
+    return g_mode == ExI2cMode::LS027 && isLs027StopwatchActive();
+}
+
 void getExI2cShotSlug(char* out, const size_t out_len) {
     if (out == nullptr || out_len == 0) {
         return;

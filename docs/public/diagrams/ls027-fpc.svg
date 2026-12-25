@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="860" height="430" viewBox="0 0 860 430" role="img" aria-label="LS027 FPC pinout">
   <rect width="860" height="430" rx="12" fill="#111418"/>
   <text x="24" y="32" fill="#f3f4f6" font-size="16" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="start">LS027B7DH01A  ·  10-pin 0.5 mm FPC</text>
-  <text x="24" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Pin 1 = SCLK. Confirm adapter pad 1 with a continuity meter; do not trust left-to-right silkscreen.</text>
+  <text x="24" y="54" fill="#9ca3af" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="500" text-anchor="start">Pin 1 = SCLK. Face up, cable down: left = pin 10, right = pin 1. Confirm adapter pads with a meter.</text>
   <rect x="24" y="74" width="250" height="330" rx="10" fill="#1b2028" stroke="#2a3140"/>
   <text x="149" y="100" fill="#f3f4f6" font-size="14" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="600" text-anchor="middle">Panel FPC</text>
   <rect x="586" y="74" width="250" height="330" rx="10" fill="#1b2028" stroke="#2a3140"/>

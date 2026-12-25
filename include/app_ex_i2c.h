@@ -19,3 +19,4 @@ void getExI2cShotSlug(char* out, size_t out_len);
 // 兼容旧调用（截图已改用 getExI2cShotSlug）
 bool isExI2cRadioActive();
 bool isExI2cCc1101Active();
+bool isExI2cLs027StopwatchActive();

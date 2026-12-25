@@ -28,6 +28,28 @@ Original Cardputer only exposes Grove G1/G2, which is not enough pins. Wiring be
   <figcaption>Bare-panel 10-pin FPC. Pin 1 is SCLK. If adapter silkscreen is mirrored, follow continuity, not left-to-right counting.</figcaption>
 </figure>
 
+### Counting pins with the glass face-up and the cable down
+
+The datasheet numbers the FPC from the **rear**. Hold the panel like this: **display face up, flex cable pointing down, looking at the glass**. Left/right is then mirrored from the rear drawing:
+
+```
+Glass (display facing you)
+        ┌─────────────────────┐
+        │                     │
+        └──────────┬──────────┘
+                   │ cable down
+     left  10  9  8  7  6  5  4  3  2  1  right
+           VSSA VSS EXTMODE VDD VDDA DISP EXTCOMIN SCS SI SCLK
+```
+
+- **Leftmost pad is pin 10 (VSSA / analog GND)**
+- **Rightmost pad is pin 1 (SCLK)**
+- Left to right: `10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → 1`
+
+Gold fingers sit on the back of the flex. Flip the whole panel so the rear faces you, cable still down: left is pin 1, right is pin 10. Folding only the cable toward you to see the gold swaps left/right again, so pick one pose and keep it.
+
+After the FPC is in the adapter, trust the pin counted from the glass, then continuity-check to the adapter pad. Do not guess from adapter silkscreen left-to-right.
+
 FPC pins 1–10:
 
 | Pin | Name | Role |
