@@ -2,9 +2,9 @@
 
 主菜单按键：`e`
 
-外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS），以及背面 EXT14 的 **SPI**（CC1101、LS027 Memory LCD）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。
+外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS），以及背面 EXT14 的 **SPI**（CC1101）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。外接 [LS027](./ls027) Memory LCD 从主菜单 `d` 进入，与 CC1101 共用同一组 SPI。
 
-本页说明固件里**已经落地的芯片接线、功能，以及源码 API**。收音机见 [Radio](./radio)；NFC 见 [NFC](./nfc)；GPS 见 [GPS](./gps)；CC1101 见 [CC1101](./cc1101)；LS027 见 [LS027](./ls027)；总线扫描见 [I2C 扫描](./i2c)。
+本页说明固件里**已经落地的芯片接线、功能，以及源码 API**。收音机见 [Radio](./radio)；NFC 见 [NFC](./nfc)；GPS 见 [GPS](./gps)；CC1101 见 [CC1101](./cc1101)；总线扫描见 [I2C 扫描](./i2c)。
 
 ## 截图
 
@@ -25,14 +25,13 @@
 | `3` / `n` | [NFC](./nfc) | Grove I2C | ST25R3916（Unit NFC） | 读 / 写 13.56 MHz、NDEF / 历史卡模拟、历史 |
 | `4` / `g` | [GPS](./gps) | Grove UART 或 Cap UART | AT6668（Unit / Cap LoRa GNSS） | Live / 速度 / 星图 / 录制；自动探测源 |
 | `5` / `c` | [CC1101](./cc1101) | EXT14 SPI | CC1101 433 MHz 8 针模块 | 探测、监听、短包收发；无模块显示接线 |
-| `6` / `l` | [LS027](./ls027) | EXT14 SPI | Sharp LS027B7DH01A | 点亮 400×240 Memory LCD、测试图、VCOM |
 
 ## 快捷键
 
 | 按键 | 作用 |
 |------|------|
 | `1`–`8` | 进入当前页对应子应用 |
-| `r` / `e` / `n` / `g` / `c` / `l` | 直达 RADIO / EXI2 / NFC / GPS / CC1101 / LS027 |
+| `r` / `e` / `n` / `g` / `c` | 直达 RADIO / EXI2 / NFC / GPS / CC1101 |
 | `[` `]` / 方向键 | 选择页翻页（超过 8 项时） |
 | `ESC` / `GO` | 子应用 → 选择页 → 主菜单 |
 | `h` | 子应用内 Help（选择页无 Help） |
@@ -83,7 +82,7 @@ Cardputer-ADV 对外有两路常用外设口。Grove 集合把它们放在同一
 
 EXT14 上的 `5VIN`（#2）/ `5VOUT`（#6）是 5 V，不能给 CC1101 当 VCC。
 
-同一组 SPI 也可接 Sharp **LS027B7DH01A** 2.7" Memory LCD（5 V 供电、3.3 V 逻辑）。Grove `6` / `l` 进入 [LS027](./ls027) 点亮；转接板接线与自绘 PCB 见 [LS027 Memory LCD](/dev/ls027-memory-lcd)。G5 同时是 CC1101 可选 GDO2，不要两块外设一起占这根线。
+同一组 SPI 也可接 Sharp **LS027B7DH01A** 2.7" Memory LCD（5 V 供电、3.3 V 逻辑）。主菜单 `d` 进入 [LS027](./ls027) 点亮；转接板接线与自绘 PCB 见 [LS027 Memory LCD](/dev/ls027-memory-lcd)。G5 同时是 CC1101 可选 GDO2，不要两块外设一起占这根线。
 
 ---
 
@@ -138,22 +137,9 @@ Grove 选择页 `5` / `c`。须另购 **CC1101 433M SPI 8 针数传模块**（�
 
 功能：探测芯片版本、连续监听、发 `CP-<序号>` 或自拟短文本、收包日志（RSSI / LQI）、配置频率 / 功率 / 速率 / 白化。无芯片显示 `NOT FOUND` 与模块脚号↔后 14 口针号。离开 App 时 `sleep()`。
 
-### LS027（2.7" Memory LCD）
-
-Grove 选择页 `6` / `l`。仅 Cardputer-ADV 后 14 口。库 [Adafruit SHARP Memory Display](https://github.com/adafruit/Adafruit_SHARP_Memory_Display)。操作见 [LS027](./ls027)。
-
-| 项 | 值 |
-|----|----|
-| 总线 | SPI Mode 0，LSB first，2 MHz |
-| 口 | SCK G40、MOSI G14、SCS G5、DISP G6、5 V / GND |
-| 帧缓冲 | 12 KB，进入后分配 |
-| 源码 | `include/app_ls027.h`、`src/app_ls027.cpp` |
-
-进入后外接屏出网格测试图；机身显示状态。`1`–`9` 换测试图 / 填充块 / 下雪与烟花。`f` 看 Adafruit GFX 字体，`t` / `l` / `s` / `d` / `b` 时钟，`p` 秒表测刷新率。离开 App 后 DISP 拉低，固件仍周期性 refresh 以翻转 VCOM。CC1101 打开时暂停空闲翻转。
-
 ### I2C 扫描地址表（仅猜测）
 
-扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是上列 FM、NFC、GPS、CC1101、LS027。
+扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是上列 FM、NFC、GPS、CC1101，以及主菜单 [LS027](./ls027)。
 
 | 地址 | 猜测芯片 | 用途 |
 |------|----------|------|
@@ -195,13 +181,13 @@ void leaveExI2cApp();
 void updateExI2cApp();
 void handleExI2cApp(const Keyboard_Class::KeysState& status);
 bool handleExI2cBack();          // 子应用内回 hub；已在 hub 返回 false
-bool closeExI2cHelp();           // Radio / 扫描 / CC1101 / NFC / GPS / LS027 Help 委托
+bool closeExI2cHelp();           // Radio / 扫描 / CC1101 / NFC / GPS Help 委托
 bool isExI2cHelpVisible();
 bool isExI2cRadioActive();       // 截图 slug
 bool isExI2cCc1101Active();
 ```
 
-`handleExI2cBack()` 在 `main.cpp` 里先于回主菜单调用。离开集合时会停 Radio / 静音总线上的 FM / 停 CC1101 / 停 NFC / 停 GPS / 关掉 LS027 DISP。
+`handleExI2cBack()` 在 `main.cpp` 里先于回主菜单调用。离开集合时会停 Radio / 静音总线上的 FM / 停 CC1101 / 停 NFC / 停 GPS。
 
 ### `app_radio`
 
@@ -399,11 +385,10 @@ g_radio.sleep();
 
 ## 使用说明
 
-1. 主菜单按 `e` 打开 Grove。暖绿卡片：`1` RADIO、`2` EXI2、`3` NFC、`4` GPS、`5` CC1101、`6` LS027。
+1. 主菜单按 `e` 打开 Grove。暖绿卡片：`1` RADIO、`2` EXI2、`3` NFC、`4` GPS、`5` CC1101。
 2. **收音机**：4 pin 成品板插左侧 Grove（G2=SDA、G1=SCL），耳机插模块孔。无芯片显示 `NO MOD`。操作见 [Radio](./radio)。
 3. **扫描**：插上外设后进 EXI2，或 Hardware Test `8`。`r` 再扫。扫 FM 地址可能短暂出声，扫完会 mute + standby。
 4. **NFC**：Unit NFC（ST25R3916）插左侧 Grove。见 [NFC](./nfc)。
 5. **GPS**：Grove AT6668 Unit，或 Adv + Cap LoRa-1262 GNSS；进入时自动探测。见 [GPS](./gps)。
 6. **CC1101**：另购 433 MHz SPI 8 针模块，按模块脚 1–8 接到后 14 口对应针号；VCC 必须 3.3 V。无模块时先看接线页。见 [CC1101](./cc1101)。
-7. **LS027**：Cardputer-ADV 后 14 口接 Sharp 2.7" Memory LCD，进入后外接屏出测试图。见 [LS027](./ls027)。
-8. 退出子应用或整个集合时，FM / NFC / GPS / CC1101 / LS027 会停总线、关串口或关掉 DISP，避免占口。
+7. 退出子应用或整个集合时，FM / NFC / GPS / CC1101 会停总线或关串口，避免占口。LS027 见主菜单 `d`。

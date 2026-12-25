@@ -14,7 +14,7 @@ bool closeLs027Help();
 bool isLs027HelpVisible();
 // 接线页先回点亮页；已在主界面返回 false
 bool handleLs027Back();
-// 截图功能名：live / wire / help / snow / fireworks / fonts / clock / clock-huge / stopwatch
+// 截图功能名：live / wire / help / snow / fireworks / fonts / clock / clock-huge / stopwatch / calendar / mijia
 void getLs027ShotFeature(char* out, size_t out_len);
 // 秒表快刷中：主循环不要再 delay，尽量抬高毫秒刷新
 bool isLs027StopwatchActive();

@@ -1,6 +1,7 @@
 #include "app_ls027.h"
 #include "app_common.h"
 #include "app_config.h"
+#include "app_device_icons.h"
 #include "app_ex_i2c.h"
 #include "app_header.h"
 #include <Adafruit_SharpMem.h>
@@ -32,7 +33,7 @@ static constexpr uint32_t LS027_SPI_HZ = 2000000;
 static constexpr uint32_t LS027_VCOM_MS = 500;
 static constexpr uint32_t LS027_ANIM_MS = 45;
 static constexpr uint32_t LS027_CLOCK_MS = 200;
-static constexpr int LS027_HELP_LINES = 32;
+static constexpr int LS027_HELP_LINES = 35;
 static constexpr int LS027_CLASSIC_W = 6; // Adafruit 默认字体步进
 static constexpr int LS027_CLASSIC_H = 8;
 static constexpr int LS027_BLACK = 0;
@@ -72,8 +73,22 @@ enum class Ls027Pattern : uint8_t {
     ClockFull,
     ClockHuge,
     Stopwatch,
+    Calendar,
+    Mijia,
     Count,
 };
+
+static const char* LS027_CAL_WD[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
+static const char* LS027_CAL_MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+static const char* LS027_MIJIA_CATALOG[] = {
+    "light",    "lamp2",   "bslamp2", "fan",         "plug",        "sensor_ht",
+    "airpurifier", "camera", "cooker", "fryer",      "juicer",      "wifispeaker",
+    "default",  nullptr,
+};
+static constexpr int LS027_MIJIA_COLS = 5;
+static constexpr int LS027_MIJIA_ROWS = 2;
+static constexpr int LS027_MIJIA_PAGE = LS027_MIJIA_COLS * LS027_MIJIA_ROWS;
 
 static const char* LS027_WDAY[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
                                   "Thursday", "Friday", "Saturday"};
@@ -136,6 +151,13 @@ static bool g_sw_page_ready = false;
 static bool g_sw_drawn_running = false;
 static uint16_t g_sw_drawn_fps = 0xFFFF;
 static uint16_t g_sw_drawn_frame_ms = 0xFFFF;
+static int g_cal_year = 2026;
+static int g_cal_month = 1;
+static int g_cal_today_y = -1;
+static int g_cal_today_m = -1;
+static int g_cal_today_d = -1;
+static bool g_cal_has_today = false;
+static int g_mijia_page = 0;
 
 static const int8_t kBurstDx[BURST_SPARKS] = {3, 2, 0, -2, -3, -2, 0, 2, 3, 1, -1, -3, -3, -1, 1, 3};
 static const int8_t kBurstDy[BURST_SPARKS] = {0, 2, 3, 2, 0, -2, -3, -2, 1, 3, 3, 1, -1, -3, -3, -1};
@@ -221,6 +243,10 @@ static const char* patternName(const Ls027Pattern pattern) {
             return "MAXCLK";
         case Ls027Pattern::Stopwatch:
             return "SWATCH";
+        case Ls027Pattern::Calendar:
+            return "CAL";
+        case Ls027Pattern::Mijia:
+            return "MIJIA";
         case Ls027Pattern::Grid:
         default:
             return "GRID";
@@ -831,6 +857,249 @@ static void drawClockFace() {
     }
 }
 
+static int ls027DaysInMonth(const int year, const int month) {
+    static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month < 1 || month > 12) {
+        return 30;
+    }
+    if (month == 2) {
+        const bool leap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+        return leap ? 29 : 28;
+    }
+    return kDays[month - 1];
+}
+
+static int ls027FirstWeekday(const int year, const int month) {
+    struct tm t{};
+    t.tm_year = year - 1900;
+    t.tm_mon = month - 1;
+    t.tm_mday = 1;
+    t.tm_hour = 12;
+    t.tm_isdst = -1;
+    if (mktime(&t) == static_cast<time_t>(-1)) {
+        return 0;
+    }
+    return t.tm_wday;
+}
+
+static void refreshLs027CalendarToday() {
+    struct tm timeinfo{};
+    const char* source = "none";
+    if (!readLs027Time(timeinfo, source)) {
+        g_cal_has_today = false;
+        return;
+    }
+    g_cal_today_y = timeinfo.tm_year + 1900;
+    g_cal_today_m = timeinfo.tm_mon + 1;
+    g_cal_today_d = timeinfo.tm_mday;
+    g_cal_has_today = true;
+}
+
+static void jumpLs027CalendarToday() {
+    refreshLs027CalendarToday();
+    if (g_cal_has_today) {
+        g_cal_year = g_cal_today_y;
+        g_cal_month = g_cal_today_m;
+    }
+}
+
+static void shiftLs027CalendarMonth(const int delta) {
+    int m = g_cal_month + delta;
+    int y = g_cal_year;
+    while (m < 1) {
+        m += 12;
+        y--;
+    }
+    while (m > 12) {
+        m -= 12;
+        y++;
+    }
+    if (y < 1970) {
+        y = 1970;
+        m = 1;
+    }
+    if (y > 2099) {
+        y = 2099;
+        m = 12;
+    }
+    g_cal_year = y;
+    g_cal_month = m;
+}
+
+static void drawCalendarPage() {
+    refreshLs027CalendarToday();
+    const int week_start =
+        getAppConfig().week_start == WeekStartDay::Monday ? 1 : 0;
+    constexpr int cols = 7;
+    constexpr int rows = 6;
+    constexpr int grid_top = 52;
+    const int cell_w = LS027_W / cols;
+    const int cell_h = (LS027_H - grid_top) / rows;
+    const int dim = ls027DaysInMonth(g_cal_year, g_cal_month);
+    const int first_weekday = ls027FirstWeekday(g_cal_year, g_cal_month);
+    const int start = (first_weekday - week_start + cols) % cols;
+    const bool mark_today =
+        g_cal_has_today && g_cal_year == g_cal_today_y && g_cal_month == g_cal_today_m;
+
+    g_lcd.clearDisplayBuffer();
+    resetLcdText();
+    g_lcd.setTextSize(3);
+    g_lcd.setTextColor(LS027_BLACK);
+    char title[20];
+    snprintf(title, sizeof(title), "%d %s", g_cal_year, LS027_CAL_MON[g_cal_month - 1]);
+    const int tw = static_cast<int>(strlen(title)) * LS027_CLASSIC_W * 3;
+    g_lcd.setCursor((LS027_W - tw) / 2, 6);
+    g_lcd.print(title);
+
+    g_lcd.setTextSize(2);
+    for (int c = 0; c < cols; ++c) {
+        const int weekday = (week_start + c) % cols;
+        const int x = c * cell_w + (cell_w - 24) / 2;
+        g_lcd.setCursor(x, 32);
+        g_lcd.print(LS027_CAL_WD[weekday]);
+    }
+
+    for (int day = 1; day <= dim; ++day) {
+        const int idx = start + day - 1;
+        const int row = idx / cols;
+        const int col = idx % cols;
+        if (row >= rows) {
+            break;
+        }
+        const int x = col * cell_w;
+        const int y = grid_top + row * cell_h;
+        char buf[4];
+        snprintf(buf, sizeof(buf), "%d", day);
+        const int dw = static_cast<int>(strlen(buf)) * LS027_CLASSIC_W * 2;
+        const int tx = x + (cell_w - dw) / 2;
+        const int ty = y + (cell_h - 16) / 2;
+        if (mark_today && day == g_cal_today_d) {
+            g_lcd.fillRect(x + 4, y + 2, cell_w - 8, cell_h - 4, LS027_BLACK);
+            g_lcd.setTextColor(LS027_WHITE);
+        } else {
+            g_lcd.setTextColor(LS027_BLACK);
+        }
+        g_lcd.setTextSize(2);
+        g_lcd.setCursor(tx, ty);
+        g_lcd.print(buf);
+    }
+
+    if (!g_cal_has_today) {
+        resetLcdText();
+        g_lcd.setCursor(8, LS027_H - 12);
+        g_lcd.print("clock unset");
+    }
+}
+
+static bool loadLs027MijiaIcon(const char* model, uint16_t* out) {
+    const char* basename = deviceIconBasenameForModel(model);
+    char rgb_path[48];
+    snprintf(rgb_path, sizeof(rgb_path), "%s/%s.rgb565", DEVICE_ICON_NATIVE_DIR, basename);
+    if (loadRgb565File(rgb_path, out, DEVICE_ICON_NATIVE_PX, DEVICE_ICON_NATIVE_PX)) {
+        return true;
+    }
+    return decodePngToRgb565(deviceIconPathForModel(model, false), out, DEVICE_ICON_NATIVE_PX,
+                             DEVICE_ICON_NATIVE_PX);
+}
+
+static void blitLs027MijiaIcon(const uint16_t* px, const int x, const int y) {
+    for (int iy = 0; iy < DEVICE_ICON_NATIVE_PX; ++iy) {
+        for (int ix = 0; ix < DEVICE_ICON_NATIVE_PX; ++ix) {
+            const uint16_t c = px[iy * DEVICE_ICON_NATIVE_PX + ix];
+            const int r = (c >> 11) & 31;
+            const int g = (c >> 5) & 63;
+            const int b = c & 31;
+            if (r + (g >> 1) + b > 10) {
+                g_lcd.drawPixel(x + ix, y + iy, LS027_BLACK);
+            }
+        }
+    }
+}
+
+static int ls027MijiaItemCount() {
+    const int devices = getAppConfig().device_count;
+    if (devices > 0) {
+        return devices;
+    }
+    int n = 0;
+    while (LS027_MIJIA_CATALOG[n] != nullptr) {
+        ++n;
+    }
+    return n;
+}
+
+static int ls027MijiaPageCount() {
+    const int n = ls027MijiaItemCount();
+    return n <= 0 ? 1 : (n + LS027_MIJIA_PAGE - 1) / LS027_MIJIA_PAGE;
+}
+
+static void drawMijiaPage() {
+    const int page_count = ls027MijiaPageCount();
+    if (g_mijia_page >= page_count) {
+        g_mijia_page = 0;
+    }
+    const int start = g_mijia_page * LS027_MIJIA_PAGE;
+    const int total = ls027MijiaItemCount();
+    const bool from_config = getAppConfig().device_count > 0;
+    uint16_t* icon_px = static_cast<uint16_t*>(
+        malloc(static_cast<size_t>(DEVICE_ICON_NATIVE_PX) * DEVICE_ICON_NATIVE_PX * 2u));
+
+    g_lcd.clearDisplayBuffer();
+    resetLcdText();
+    g_lcd.setTextSize(2);
+    g_lcd.setTextColor(LS027_BLACK);
+    g_lcd.setCursor(8, 6);
+    g_lcd.print(from_config ? "MIJIA DEVICES" : "MIJIA ICONS");
+    char page_buf[16];
+    snprintf(page_buf, sizeof(page_buf), "%d/%d", g_mijia_page + 1, page_count);
+    g_lcd.setCursor(LS027_W - 8 - static_cast<int>(strlen(page_buf)) * 12, 6);
+    g_lcd.print(page_buf);
+
+    constexpr int icon = DEVICE_ICON_NATIVE_PX;
+    const int gap_x = (LS027_W - LS027_MIJIA_COLS * icon) / (LS027_MIJIA_COLS + 1);
+    constexpr int origin_y = 28;
+    constexpr int row_h = 104;
+
+    for (int slot = 0; slot < LS027_MIJIA_PAGE; ++slot) {
+        const int item = start + slot;
+        if (item >= total) {
+            break;
+        }
+        const int col = slot % LS027_MIJIA_COLS;
+        const int row = slot / LS027_MIJIA_COLS;
+        const int x = gap_x + col * (icon + gap_x);
+        const int y = origin_y + row * row_h;
+        const char* model = nullptr;
+        const char* label = "device";
+        if (from_config) {
+            const MijiaDevice& dev = getAppConfig().devices[item];
+            model = dev.model;
+            label = mijiaDeviceDisplayName(dev);
+        } else {
+            model = LS027_MIJIA_CATALOG[item];
+            label = model;
+        }
+        bool drawn = false;
+        if (icon_px != nullptr && loadLs027MijiaIcon(model, icon_px)) {
+            blitLs027MijiaIcon(icon_px, x, y);
+            drawn = true;
+        }
+        if (!drawn) {
+            g_lcd.drawRect(x, y, icon, icon, LS027_BLACK);
+        }
+        g_lcd.setTextSize(1);
+        g_lcd.setTextColor(LS027_BLACK);
+        char name[12];
+        snprintf(name, sizeof(name), "%.10s", label);
+        const int nw = static_cast<int>(strlen(name)) * LS027_CLASSIC_W;
+        g_lcd.setCursor(x + (icon - nw) / 2, y + icon + 4);
+        g_lcd.print(name);
+    }
+    if (icon_px != nullptr) {
+        free(icon_px);
+    }
+}
+
 static void applyPattern() {
     resetLcdText();
     g_sw_page_ready = false;
@@ -875,6 +1144,14 @@ static void applyPattern() {
         case Ls027Pattern::Stopwatch:
             resetStopwatch();
             drawStopwatchPage();
+            break;
+        case Ls027Pattern::Calendar:
+            jumpLs027CalendarToday();
+            drawCalendarPage();
+            break;
+        case Ls027Pattern::Mijia:
+            g_mijia_page = 0;
+            drawMijiaPage();
             break;
         case Ls027Pattern::Grid:
         default:
@@ -1018,7 +1295,10 @@ static void fillHelpLines(AppHelpLine* lines) {
     lines[n++] = appHelpKey('d', "full date / time / source");
     lines[n++] = appHelpKey('b', "near full-screen clock");
     lines[n++] = appHelpKey('p', "stopwatch MM:SS.mmm, fast refresh");
-    lines[n++] = appHelpText("[] / arrows: font or clock");
+    lines[n++] = appHelpKey('a', "month calendar");
+    lines[n++] = appHelpKey('m', "Mijia device icons");
+    lines[n++] = appHelpText("[] / arrows: font, clock, month, page");
+    lines[n++] = appHelpText("calendar: t today, - = year");
     lines[n++] = appHelpBadge("BtnGO", "stopwatch pause / run");
     lines[n++] = appHelpKey('r', "redraw / re-init panel");
     lines[n++] = appHelpKey('w', "pin map");
@@ -1288,6 +1568,27 @@ void updateLs027App() {
         }
         return;
     }
+    if (g_pattern == Ls027Pattern::Calendar) {
+        if (now - g_last_clock_ms >= 30000) {
+            const int py = g_cal_today_y;
+            const int pm = g_cal_today_m;
+            const int pd = g_cal_today_d;
+            const bool ph = g_cal_has_today;
+            refreshLs027CalendarToday();
+            if (ph != g_cal_has_today || py != g_cal_today_y || pm != g_cal_today_m ||
+                pd != g_cal_today_d) {
+                drawCalendarPage();
+                refreshPanel();
+                refreshLivePage();
+            }
+            g_last_clock_ms = now;
+        }
+        if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
+            refreshPanel();
+            refreshLivePage();
+        }
+        return;
+    }
     if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
         refreshPanel();
         refreshLivePage();
@@ -1386,7 +1687,29 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
             return;
         }
         if (c == 't') {
+            if (g_pattern == Ls027Pattern::Calendar) {
+                jumpLs027CalendarToday();
+                drawCalendarPage();
+                refreshPanel();
+                setLs027Status("today");
+                drawLs027Screen();
+                return;
+            }
             cyclePattern(Ls027Pattern::Clock);
+            return;
+        }
+        if (g_pattern == Ls027Pattern::Calendar && (c == '-' || c == '=')) {
+            g_cal_year += (c == '=') ? 1 : -1;
+            if (g_cal_year < 1970) {
+                g_cal_year = 1970;
+            }
+            if (g_cal_year > 2099) {
+                g_cal_year = 2099;
+            }
+            drawCalendarPage();
+            refreshPanel();
+            setLs027Status("calendar");
+            drawLs027Screen();
             return;
         }
         if (c == 'l') {
@@ -1407,6 +1730,14 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
         }
         if (c == 'p') {
             cyclePattern(Ls027Pattern::Stopwatch);
+            return;
+        }
+        if (c == 'a') {
+            cyclePattern(Ls027Pattern::Calendar);
+            return;
+        }
+        if (c == 'm') {
+            cyclePattern(Ls027Pattern::Mijia);
             return;
         }
         if (c == 'c') {
@@ -1456,6 +1787,23 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
     }
     if (isClockPattern(g_pattern)) {
         cyclePattern(nextClockPattern(delta));
+        return;
+    }
+    if (g_pattern == Ls027Pattern::Calendar) {
+        shiftLs027CalendarMonth(delta);
+        drawCalendarPage();
+        refreshPanel();
+        setLs027Status("calendar");
+        drawLs027Screen();
+        return;
+    }
+    if (g_pattern == Ls027Pattern::Mijia) {
+        const int pages = ls027MijiaPageCount();
+        g_mijia_page = (g_mijia_page + delta + pages) % pages;
+        drawMijiaPage();
+        refreshPanel();
+        setLs027Status("mijia");
+        drawLs027Screen();
     }
 }
 
@@ -1516,6 +1864,10 @@ void getLs027ShotFeature(char* out, const size_t out_len) {
         feature = "clock-huge";
     } else if (g_pattern == Ls027Pattern::Stopwatch) {
         feature = "stopwatch";
+    } else if (g_pattern == Ls027Pattern::Calendar) {
+        feature = "calendar";
+    } else if (g_pattern == Ls027Pattern::Mijia) {
+        feature = "mijia";
     }
     strncpy(out, feature, out_len - 1);
     out[out_len - 1] = '\0';

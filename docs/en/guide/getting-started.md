@@ -25,7 +25,7 @@ Sparks is a multi-app firmware for the [M5Stack Cardputer](https://docs.m5stack.
 | `i` | Inf | [Info](/en/apps/info) | `p` | Bat | [Battery](/en/apps/battery) | `c` | Cur | [Cursor](/en/apps/cursor) |
 | `a` | Cal | [Calendar](/en/apps/calendar) | `v` | Ver | [Version](/en/apps/version) | `j` | Mor | [Morse](/en/apps/morse) |
 | `x` | IR | [Infrared](/en/apps/infrared) | `k` | KB | [Keyboard](/en/apps/hid-keyboard) | `e` | Grove | [Grove](/en/apps/ex-i2c) |
-| `g` | Game | [Mini Games](/en/apps/mini-games) | `h` | Test | [Hardware Test](/en/apps/hardware-test) |  |  |  |
+| `g` | Game | [Mini Games](/en/apps/mini-games) | `h` | Test | [Hardware Test](/en/apps/hardware-test) | `d` | LS27 | [LS027](/en/apps/ls027) |
 
 The menu paginates with the keyboard arrow keys; no **Fn** needed.
 

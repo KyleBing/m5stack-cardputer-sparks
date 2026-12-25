@@ -90,8 +90,9 @@ enum class AppState {
     INFO, // 系统信息 / 内存（字母 i）
     CALENDAR,
     AC_AUTO,    // 空调自动化
-    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS / CC1101 / LS027 等）
+    EX_I2C_APPS, // Grove 外设合集（Radio / NFC / GPS / CC1101 等）
     VOCAB,      // 单词学习
+    LS027,      // 外接 2.7" Memory LCD
 };
 
 enum class HardwareTestMode {
@@ -137,6 +138,7 @@ static const MenuItem MENU_ITEMS[] = {
     // 外设 / 系统功能测试（Grove 紧挨 Mini Games、Hardware 之前）
     {'k', "KB", "KEYBOARD", AppState::HID_KEYBOARD},
     {'e', "Grove", "GROVE", AppState::EX_I2C_APPS},
+    {'d', "LS27", "LS027", AppState::LS027},
     {'g', "Game", "MINI GAMES", AppState::GAMES},
     {'h', "Test", "HARDWARE TEST", AppState::HARDWARE_TESTS},
 };
@@ -330,6 +332,12 @@ const char* getCurrentAppShotSlug() {
         case AppState::VOCAB:
             fill("vocab", "main", "main");
             break;
+        case AppState::LS027: {
+            char feature[16] = "live";
+            getLs027ShotFeature(feature, sizeof(feature));
+            fill("ls027", "panel", feature);
+            break;
+        }
         default:
             fill("unknown", "main", "main");
             break;
@@ -3020,6 +3028,9 @@ void enterApp(const AppState state) {
     if (currentState == AppState::EX_I2C_APPS && state != AppState::EX_I2C_APPS) {
         leaveExI2cApp();
     }
+    if (currentState == AppState::LS027 && state != AppState::LS027) {
+        leaveLs027App();
+    }
     if (currentState == AppState::IN_I2C && state != AppState::IN_I2C) {
         silenceFmRadioOnBus(M5Cardputer.In_I2C);
     }
@@ -3140,6 +3151,9 @@ void enterApp(const AppState state) {
         case AppState::VOCAB:
             enterVocabApp();
             break;
+        case AppState::LS027:
+            enterLs027App();
+            break;
         default:
             break;
     }
@@ -3254,6 +3268,8 @@ static bool tryCloseCurrentAppHelp() {
             return closeCalendarHelp();
         case AppState::EX_I2C_APPS:
             return closeExI2cHelp();
+        case AppState::LS027:
+            return closeLs027Help();
         case AppState::VOCAB:
             return closeVocabHelp();
         case AppState::ICONS:
@@ -3359,6 +3375,9 @@ void loop() {
             if (currentState == AppState::EX_I2C_APPS && handleExI2cBack()) {
                 return;
             }
+            if (currentState == AppState::LS027 && handleLs027Back()) {
+                return;
+            }
             if (currentState == AppState::HARDWARE_TESTS && handleHardwareTestsBack()) {
                 return;
             }
@@ -3376,6 +3395,9 @@ void loop() {
             }
             if (currentState == AppState::EX_I2C_APPS) {
                 leaveExI2cApp();
+            }
+            if (currentState == AppState::LS027) {
+                leaveLs027App();
             }
             if (currentState == AppState::NEWTON_CRADLE) {
                 leaveNewtonCradleApp();
@@ -3432,6 +3454,8 @@ void loop() {
         // BtnA 边沿只在当帧有效，需每帧轮询（Radio 灭屏等）
         pollExI2cBtnA();
         updateExI2cApp();
+    } else if (currentState == AppState::LS027) {
+        updateLs027App();
     } else if (currentState == AppState::NEWTON_CRADLE) {
         pollNewtonCradleBtnA();
         updateNewtonCradleApp();
@@ -3585,6 +3609,11 @@ void loop() {
                     handleExI2cApp(M5Cardputer.Keyboard.keysState());
                 }
                 break;
+            case AppState::LS027:
+                if (M5Cardputer.Keyboard.isPressed()) {
+                    handleLs027App(M5Cardputer.Keyboard.keysState());
+                }
+                break;
             case AppState::NEWTON_CRADLE:
                 if (M5Cardputer.Keyboard.isPressed()) {
                     handleNewtonCradleApp(M5Cardputer.Keyboard.keysState());
@@ -3727,13 +3756,14 @@ void loop() {
                (currentState == AppState::DICE && isDiceHelpVisible()) ||
                (currentState == AppState::GAMES && isGamesHelpVisible()) ||
                (currentState == AppState::EX_I2C_APPS && isExI2cHelpVisible()) ||
+               (currentState == AppState::LS027 && isLs027HelpVisible()) ||
                (currentState == AppState::VOCAB && isVocabHelpVisible())) {
         // Help 页静态展示，节流到 ~30ms 节省 CPU
         delay(30);
     } else if (currentState == AppState::HID_KEYBOARD) {
         // HID 键盘：更密采样 + 排空 BLE 发送队列
         delay(2);
-    } else if (currentState == AppState::EX_I2C_APPS && isExI2cLs027StopwatchActive()) {
+    } else if (currentState == AppState::LS027 && isLs027StopwatchActive()) {
         // LS027 秒表尽量快刷毫秒，主循环不额外 delay
     } else if (currentState != AppState::BMI && currentState != AppState::MIC &&
                currentState != AppState::NEON_FX && currentState != AppState::DICE &&

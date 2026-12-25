@@ -2,7 +2,7 @@
 
 The Sharp **LS027B7DH01A** (often sold as “LCD TFT 2.7" 400×240”) is a **2.7" monochrome memory LCD**: reflective, no backlight, 1-bit pixel memory. It is not the on-board 1.14" ST7789 color panel, and it is not a generic SPI TFT.
 
-Sparks firmware lights this panel from the [LS027 App](../apps/ls027): main menu `e` → Grove `6` / `l`. The built-in screen keeps status; the glass shows a test pattern. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
+Sparks firmware lights this panel from the [LS027 App](../apps/ls027): main menu `d`. The built-in screen keeps status; the glass shows a test pattern. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
 
 ## Extra circuitry
 

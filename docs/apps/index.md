@@ -79,7 +79,8 @@
 
 | 键 | App | 说明 |
 |----|-----|------|
-| `e` | [Grove](./ex-i2c) | [Radio](./radio)、[NFC](./nfc)、[GPS](./gps)、[CC1101](./cc1101)、[LS027](./ls027)、ExI2 扫描 |
+| `e` | [Grove](./ex-i2c) | [Radio](./radio)、[NFC](./nfc)、[GPS](./gps)、[CC1101](./cc1101)、ExI2 扫描 |
+| `d` | [LS027](./ls027) | 外接 2.7" Memory LCD：测试图、时钟、秒表、月历、米家图标 |
 | `g` | [Mini Games](./mini-games) | [硬币](./coin-toss)、[双摆](./double-pendulum)、[抽奖轮](./prize-wheel)、[Dice](./dice)、[牛顿摆](./newton-cradle)、[Neon FX](./neon-fx)、[曲线](./curves)、[扫雷](./minesweeper)、[贪吃蛇](./snake)、[生命游戏](./conway-life)、[代码雨](./matrix)、[丝波](./wave)、[粒子时钟](./particle-clock)、[利萨茹](./lissa) |
 | `h` | [Hardware Test](./hardware-test) | [Display](./display)、[IMU](./imu)、[Font](./font)、[Icons](./icons)、[LED](./rgb-led)、[BLE](./ble)、[I2C](./i2c)、第 2 页 [Mic](./mic) |
 

@@ -4,7 +4,6 @@
 #include "app_gps.h"
 #include "app_header.h"
 #include "app_i2c_scan.h"
-#include "app_ls027.h"
 #include "app_nfc.h"
 #include "app_radio.h"
 #include <cstdio>
@@ -18,7 +17,6 @@ enum class ExI2cMode {
     CC1101,
     NFC,
     GPS,
-    LS027,
 };
 
 struct ExI2cHubItem {
@@ -35,7 +33,6 @@ static constexpr ExI2cHubItem EXI2C_HUB_ITEMS[] = {
     {"NFC", ExI2cMode::NFC, 'n'},
     {"GPS", ExI2cMode::GPS, 'g'},
     {"CC1101", ExI2cMode::CC1101, 'c'},
-    {"LS027", ExI2cMode::LS027, 'l'},
 };
 static constexpr int EXI2C_HUB_ITEM_COUNT =
     static_cast<int>(sizeof(EXI2C_HUB_ITEMS) / sizeof(EXI2C_HUB_ITEMS[0]));
@@ -122,8 +119,6 @@ static void leaveExI2cChild(const ExI2cMode mode) {
         leaveNfcApp();
     } else if (mode == ExI2cMode::GPS) {
         leaveGpsApp();
-    } else if (mode == ExI2cMode::LS027) {
-        leaveLs027App();
     }
 }
 
@@ -144,8 +139,6 @@ static void selectExI2cMode(const ExI2cMode mode) {
         enterNfcApp();
     } else if (mode == ExI2cMode::GPS) {
         enterGpsApp();
-    } else if (mode == ExI2cMode::LS027) {
-        enterLs027App();
     } else {
         showExI2cHubScreen();
     }
@@ -180,8 +173,6 @@ void updateExI2cApp() {
         updateNfcApp();
     } else if (g_mode == ExI2cMode::GPS) {
         updateGpsApp();
-    } else if (g_mode == ExI2cMode::LS027) {
-        updateLs027App();
     }
 }
 
@@ -226,8 +217,6 @@ void handleExI2cApp(const Keyboard_Class::KeysState& status) {
         handleNfcApp(status);
     } else if (g_mode == ExI2cMode::GPS) {
         handleGpsApp(status);
-    } else if (g_mode == ExI2cMode::LS027) {
-        handleLs027App(status);
     }
 }
 
@@ -236,9 +225,6 @@ bool handleExI2cBack() {
         return false;
     }
     if (g_mode == ExI2cMode::CC1101 && handleCc1101Back()) {
-        return true;
-    }
-    if (g_mode == ExI2cMode::LS027 && handleLs027Back()) {
         return true;
     }
     selectExI2cMode(ExI2cMode::HUB);
@@ -273,9 +259,6 @@ bool closeExI2cHelp() {
         }
         return closeGpsHistoryChart();
     }
-    if (g_mode == ExI2cMode::LS027) {
-        return closeLs027Help();
-    }
     return false;
 }
 
@@ -295,9 +278,6 @@ bool isExI2cHelpVisible() {
     if (g_mode == ExI2cMode::GPS) {
         return isGpsHelpVisible();
     }
-    if (g_mode == ExI2cMode::LS027) {
-        return isLs027HelpVisible();
-    }
     return false;
 }
 
@@ -307,10 +287,6 @@ bool isExI2cRadioActive() {
 
 bool isExI2cCc1101Active() {
     return g_mode == ExI2cMode::CC1101;
-}
-
-bool isExI2cLs027StopwatchActive() {
-    return g_mode == ExI2cMode::LS027 && isLs027StopwatchActive();
 }
 
 void getExI2cShotSlug(char* out, const size_t out_len) {
@@ -342,10 +318,6 @@ void getExI2cShotSlug(char* out, const size_t out_len) {
         case ExI2cMode::GPS:
             app = "gps";
             getGpsShotFeature(feature, sizeof(feature));
-            break;
-        case ExI2cMode::LS027:
-            app = "ls027";
-            getLs027ShotFeature(feature, sizeof(feature));
             break;
     }
     snprintf(out, out_len, "exi2c_%s_%s", app, feature);
