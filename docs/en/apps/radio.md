@@ -4,7 +4,7 @@ Open from: main menu `e` → [Grove](./ex-i2c) `1` / `r`
 
 FM radio on the left Grove port. Buy a ready-made **TEA5767** or **RDA5807M** 4-pin module (I2C `0x60` or `0x10`/`0x11`); both share one UI. Audio comes from the **module headphone jack**. Chip wiring and driver APIs: [Grove](./ex-i2c).
 
-On enter it probes left Grove (Ex_I2C). No chip → `NO MOD`.
+On enter it probes left Grove (Ex_I2C). No chip → `NO MOD`. Saved stations start on the first entry; otherwise the dial sits mid-band. If the system clock is set, the left side shows the station index above `HH:MM`. The last Help page is a Cardputer-ADV left Grove pin diagram.
 
 ## Screenshots
 
@@ -110,7 +110,7 @@ Extra bands, step, volume, and station data vs TEA:
 | Step | 100 kHz / 200 kHz / 50 kHz / 25 kHz | Tune step |
 | De-emphasis | 50 us / 75 us | Same as TEA |
 | Seek mode | Software / Hardware | Same as TEA |
-| Seek threshold | 0–15 | Hardware seek SNR threshold (default 8; higher = stricter; valid-station checked after stop) |
+| Seek threshold | 0–15 | Hardware seek SNR threshold (default 2; higher = stricter; valid-station checked after stop) |
 | Seek wrap | On / Off | Wrap at band edges while seeking |
 | Volume | 0–15 | Chip volume |
 | Bass boost | On / Off | Bass boost |

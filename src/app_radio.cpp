@@ -7,6 +7,7 @@
 #include <Preferences.h>
 #include <cstdio>
 #include <cstring>
+#include <time.h>
 
 namespace {
 
@@ -132,7 +133,8 @@ static FmTuner::ChannelMute g_ch_mute = FmTuner::ChannelMute::Off;
 static uint8_t g_rda_band = 0;
 static uint8_t g_rda_spacing = 0; // 默认 100 kHz
 static uint8_t g_rda_volume = 8;
-static uint8_t g_rda_seek_threshold = 8; // datasheet 默认；停台后再用 FM_TRUE 滤假台
+static constexpr uint8_t RADIO_RDA_SEEK_TH_DEFAULT = 2; // 较松，弱台也能停
+static uint8_t g_rda_seek_threshold = RADIO_RDA_SEEK_TH_DEFAULT;
 static bool g_rda_hw_seek = true;
 static bool g_rda_wrap = true;
 static bool g_rda_bass = false;
@@ -163,6 +165,10 @@ static uint32_t g_tune_repeat_last_ms = 0;
 static bool g_display_blanked = false;
 static uint8_t g_saved_brightness = 30;
 static uint32_t g_last_input_ms = 0;
+static int g_clock_shown_key = -2; // -2 未画；-1 无时间；否则 hour*60+min
+static uint32_t g_clock_poll_ms = 0;
+static int g_left_meta_right = RADIO_UI_LEFT;
+static int g_left_meta_bottom = RADIO_DIAL_REGION_H;
 static constexpr uint32_t RADIO_TUNE_REPEAT_DELAY_MS = 320;
 static constexpr uint32_t RADIO_TUNE_REPEAT_RATE_MS = 90;
 
@@ -211,6 +217,32 @@ static void formatFreqText(const uint16_t freq_centi, char* out, const size_t ou
     const unsigned whole = freq_centi / 100;
     const unsigned frac = (freq_centi / 10) % 10;
     snprintf(out, out_len, "%u.%u", whole, frac);
+}
+
+// 系统时钟或硬件 RTC 任一有效即显示；未对时（约 1970）视为无时间
+static bool radioReadLocalTime(struct tm& out) {
+    applyLocalTimezone();
+    time_t now = time(nullptr);
+    if (now <= 1600000000 && M5.Rtc.isEnabled()) {
+        const m5::rtc_datetime_t dt = M5.Rtc.getDateTime();
+        if (dt.date.year >= 2020) {
+            M5.Rtc.setSystemTimeFromRtc();
+            applyLocalTimezone();
+            now = time(nullptr);
+        }
+    }
+    if (now <= 1600000000) {
+        return false;
+    }
+    return localtime_r(&now, &out) != nullptr;
+}
+
+static int radioClockKey() {
+    struct tm local{};
+    if (!radioReadLocalTime(local)) {
+        return -1;
+    }
+    return local.tm_hour * 60 + local.tm_min;
 }
 
 static bool isPresetValid(const RadioPreset& preset) {
@@ -369,11 +401,11 @@ static void loadTunerSettings() {
     g_rda_band = prefs.getUChar("rband", 0);
     g_rda_spacing = prefs.getUChar("rstep", 0);
     g_rda_volume = constrain(prefs.getUChar("rvol", 8), 0, 15);
-    // 先前曾把默认 SeekTh 8→11；有 FM_TRUE 后改回 8（仅撤销自动升到 11 的）
-    const bool seekth_relaxed = prefs.getBool("rsk8", false);
-    uint8_t seekth = prefs.getUChar("rseekth", 8);
-    if (!seekth_relaxed && prefs.getBool("rsk11", false) && seekth == 11) {
-        seekth = 8;
+    uint8_t seekth = prefs.getUChar("rseekth", RADIO_RDA_SEEK_TH_DEFAULT);
+    // 一次性把默认搜台门限落到 2；之后用户在 Tuner 里改的值照常保留
+    const bool seekth_to_2 = prefs.getBool("rsk2", false);
+    if (!seekth_to_2) {
+        seekth = RADIO_RDA_SEEK_TH_DEFAULT;
     }
     g_rda_seek_threshold = constrain(seekth, 0, 15);
     g_rda_hw_seek = prefs.getBool("rhwseek", true);
@@ -386,10 +418,10 @@ static void loadTunerSettings() {
     g_rda_afc = prefs.getBool("rafc", true);
     g_rda_deemph75 = prefs.getBool("rdtc75", false);
     prefs.end();
-    if (!seekth_relaxed) {
+    if (!seekth_to_2) {
         Preferences write_prefs;
         if (write_prefs.begin("radio", false)) {
-            write_prefs.putBool("rsk8", true);
+            write_prefs.putBool("rsk2", true);
             write_prefs.putUChar("rseekth", g_rda_seek_threshold);
             write_prefs.end();
         }
@@ -733,34 +765,94 @@ static void drawFrequencyDisplay(const uint16_t freq_centi) {
     radioCanvas.setCursor(freq_x + text_w + 4, freq_y + text_h - 10);
     radioCanvas.print("MHz");
 
-    if (g_active_slot >= 0 && g_active_slot < g_station_count) {
-        const RadioPreset& preset = g_presets[g_active_slot];
-        const bool has_name = preset.name[0] != '\0'; // 未改名则只显示序号
-        constexpr int line_h = 8;
-        const int block_h = has_name ? (line_h * 2 + 1) : line_h;
-        const int block_y = freq_y + (text_h - block_h) / 2;
+    // 左侧：序号在上、有时间则 HH:MM 在下，均为 2x；无时间只画序号
+    struct tm local{};
+    const bool has_time = radioReadLocalTime(local);
+    g_clock_shown_key = has_time ? (local.tm_hour * 60 + local.tm_min) : -1;
 
-        char slot_text[8];
-        snprintf(slot_text, sizeof(slot_text), "#%d", g_active_slot + 1);
-        radioCanvas.setTextSize(1);
-        radioCanvas.setTextColor(APP_COLOR_MUTED, BLACK);
-        radioCanvas.setCursor(RADIO_UI_LEFT, block_y);
-        radioCanvas.print(slot_text);
+    const bool has_slot = g_active_slot >= 0 && g_active_slot < g_station_count;
+    const RadioPreset* preset = has_slot ? &g_presets[g_active_slot] : nullptr;
+    const bool has_name = preset != nullptr && preset->name[0] != '\0';
 
+    constexpr int line2 = 16; // size-2 字高
+    constexpr int gap = 1;
+    int block_h = 0;
+    if (has_time) {
+        block_h += line2;
+    }
+    if (has_slot) {
+        if (block_h > 0) {
+            block_h += gap;
+        }
+        block_h += line2;
+    }
+    if (has_name) {
+        if (block_h > 0) {
+            block_h += gap;
+        }
+        block_h += 8;
+    }
+
+    int left_right = RADIO_UI_LEFT;
+    int block_y = RADIO_DIAL_REGION_H;
+    if (block_h > 0) {
+        block_y = freq_y + (text_h - block_h) / 2;
+        if (block_y < RADIO_DIAL_REGION_H) {
+            block_y = RADIO_DIAL_REGION_H;
+        }
+        // 名称可能伸到频率下方，不能压到信号条
+        const int max_bottom = RADIO_NO_MOD_Y;
+        if (block_y + block_h > max_bottom) {
+            block_y = max_bottom - block_h;
+        }
+
+        int cy = block_y;
+        radioCanvas.setTextSize(2);
+        if (has_slot) {
+            char slot_text[8];
+            snprintf(slot_text, sizeof(slot_text), "#%d", g_active_slot + 1);
+            radioCanvas.setTextColor(APP_COLOR_MUTED, BLACK);
+            radioCanvas.setCursor(RADIO_UI_LEFT, cy);
+            radioCanvas.print(slot_text);
+            const int tw = radioCanvas.textWidth(slot_text);
+            if (RADIO_UI_LEFT + tw > left_right) {
+                left_right = RADIO_UI_LEFT + tw;
+            }
+            cy += line2 + gap;
+        }
+        if (has_time) {
+            char time_text[8];
+            snprintf(time_text, sizeof(time_text), "%02d:%02d", local.tm_hour, local.tm_min);
+            radioCanvas.setTextColor(APP_COLOR_HINT, BLACK);
+            radioCanvas.setCursor(RADIO_UI_LEFT, cy);
+            radioCanvas.print(time_text);
+            const int tw = radioCanvas.textWidth(time_text);
+            if (RADIO_UI_LEFT + tw > left_right) {
+                left_right = RADIO_UI_LEFT + tw;
+            }
+            cy += line2 + gap;
+        }
         if (has_name) {
+            radioCanvas.setTextSize(1);
             // 名称不超过频率数字左缘，过长则截断
             const int max_w = freq_x - RADIO_UI_LEFT - 4;
             char shown[RADIO_NAME_MAX + 1];
-            strncpy(shown, preset.name, sizeof(shown) - 1);
+            strncpy(shown, preset->name, sizeof(shown) - 1);
             shown[sizeof(shown) - 1] = '\0';
             while (shown[0] != '\0' && radioCanvas.textWidth(shown) > max_w) {
                 shown[strlen(shown) - 1] = '\0';
             }
             radioCanvas.setTextColor(APP_COLOR_HINT, BLACK);
-            radioCanvas.setCursor(RADIO_UI_LEFT, block_y + line_h + 1);
+            radioCanvas.setCursor(RADIO_UI_LEFT, cy);
             radioCanvas.print(shown);
+            const int tw = radioCanvas.textWidth(shown);
+            if (RADIO_UI_LEFT + tw > left_right) {
+                left_right = RADIO_UI_LEFT + tw;
+            }
         }
     }
+    g_left_meta_right = left_right;
+    g_left_meta_bottom = (block_h > 0) ? (block_y + block_h) : RADIO_DIAL_REGION_H;
 }
 
 // 右下角电池；距边 5px（图标 API 不走 canvas，推屏时避开这块）
@@ -807,13 +899,20 @@ static void drawRadioBattery(const bool force_draw) {
     g_bat_drawn = true;
 }
 
+static int radioBelowFreqHintX() {
+    if (g_left_meta_bottom > RADIO_NO_MOD_Y && g_left_meta_right > RADIO_UI_LEFT) {
+        return g_left_meta_right + 4;
+    }
+    return RADIO_UI_LEFT;
+}
+
 static void drawNoModuleHint() {
     if (g_ready) {
         return;
     }
     radioCanvas.setTextSize(1);
     radioCanvas.setTextColor(APP_COLOR_ERROR, BLACK);
-    radioCanvas.setCursor(RADIO_UI_LEFT, RADIO_NO_MOD_Y);
+    radioCanvas.setCursor(radioBelowFreqHintX(), RADIO_NO_MOD_Y);
     radioCanvas.print("No FM module");
 }
 
@@ -830,7 +929,7 @@ static void drawRdaProgramInfo() {
     shown[sizeof(shown) - 1] = '\0';
     radioCanvas.setTextSize(1);
     radioCanvas.setTextColor(APP_COLOR_LABEL, BLACK);
-    radioCanvas.setCursor(RADIO_UI_LEFT, RADIO_NO_MOD_Y);
+    radioCanvas.setCursor(radioBelowFreqHintX(), RADIO_NO_MOD_Y);
     radioCanvas.print(shown);
 }
 
@@ -1099,11 +1198,11 @@ static void drawRadioMainPartial(const uint8_t dirty) {
     const bool meter = (dirty & RADIO_DIRTY_METER) != 0;
 
     if (dial && freq) {
-        pushRadioRect(0, 0, g_canvas_w, meter_y);
+        pushRadioRect(0, 0, g_canvas_w, RADIO_METER_Y);
     } else if (dial) {
         pushRadioRect(0, 0, g_canvas_w, RADIO_DIAL_REGION_H);
     } else if (freq) {
-        pushRadioRect(0, RADIO_DIAL_REGION_H, g_canvas_w, meter_y - RADIO_DIAL_REGION_H);
+        pushRadioRect(0, RADIO_DIAL_REGION_H, g_canvas_w, RADIO_METER_Y - RADIO_DIAL_REGION_H);
     }
 
     if (meter) {
@@ -1577,12 +1676,108 @@ static const char* radioHelpSubtitle() {
     }
 }
 
-static int radioHelpPageCount() {
+static int radioHelpTextPageCount() {
     return appHelpPageCount(fillRadioHelpLines(g_help_lines));
+}
+
+static int radioHelpPageCount() {
+    const int text_pages = radioHelpTextPageCount();
+    // 主 Help 末页：Cardputer-ADV 左侧 Grove 引脚图
+    return (g_help_kind == RadioHelpKind::Main) ? (text_pages + 1) : text_pages;
+}
+
+static constexpr int RADIO_GROVE_PAD = 16;
+static constexpr int RADIO_GROVE_SOCK = 8;
+static constexpr int RADIO_GROVE_PAD_GAP = 2;
+static constexpr uint16_t RADIO_GROVE_PAD_MUTED = 0x8410;
+
+static void drawRadioGrovePad(const int px, const int py, const uint16_t color) {
+    auto& d = M5Cardputer.Display;
+    constexpr int off = (RADIO_GROVE_PAD - RADIO_GROVE_SOCK) / 2;
+    d.drawRect(px, py, RADIO_GROVE_PAD, RADIO_GROVE_PAD, color);
+    d.fillRect(px + off, py + off, RADIO_GROVE_SOCK, RADIO_GROVE_SOCK, color);
+}
+
+// Cardputer-ADV 左侧 HY2.0：屏幕朝自己、键盘在下，从上到下 GND / 5V / G2 / G1
+static void drawRadioGroveHelpPage() {
+    const int pages = radioHelpPageCount();
+    int y = drawAppHelpBegin("Grove");
+    constexpr int x = APP_HELP_CONTENT_X;
+    y = drawAppHelpText(x, y, "ADV left port, top to bottom");
+
+    struct GrovePin {
+        const char* gpio;
+        const char* func;
+        uint16_t pad;
+        uint16_t func_color;
+    };
+    static constexpr GrovePin kPins[4] = {
+        {"GND", nullptr, RADIO_GROVE_PAD_MUTED, WHITE},
+        {"5V", nullptr, APP_COLOR_ERROR, WHITE},
+        {"G2", "SDA", CYAN, CYAN},
+        {"G1", "SCL", YELLOW, YELLOW},
+    };
+
+    auto& d = M5Cardputer.Display;
+    constexpr int sock_inset = 4;
+    const int stride = RADIO_GROVE_PAD + RADIO_GROVE_PAD_GAP;
+    const int sock_h = 4 * RADIO_GROVE_PAD + 3 * RADIO_GROVE_PAD_GAP + sock_inset * 2;
+    const int sock_w = RADIO_GROVE_PAD + sock_inset * 2;
+    const int sock_x = x;
+    const int sock_y = y + 1;
+    d.drawRoundRect(sock_x, sock_y, sock_w, sock_h, 3, APP_COLOR_MUTED);
+    d.setTextSize(1);
+    d.setTextColor(APP_COLOR_HINT, BLACK);
+    d.setCursor(sock_x + sock_w + 8, sock_y - 1);
+    d.print("top");
+
+    const int pad_x = sock_x + sock_inset;
+    const int label_x = sock_x + sock_w + 14;
+    for (int i = 0; i < 4; ++i) {
+        const int py = sock_y + sock_inset + i * stride;
+        const int pad_cy = py + RADIO_GROVE_PAD / 2;
+        const uint16_t c = kPins[i].pad;
+        drawRadioGrovePad(pad_x, py, c);
+        d.drawLine(pad_x + RADIO_GROVE_PAD, pad_cy, label_x - 4, pad_cy, c);
+        const int text_y = pad_cy - 4;
+        d.setTextColor(WHITE, BLACK);
+        d.setCursor(label_x, text_y);
+        d.print(kPins[i].gpio);
+        if (kPins[i].func != nullptr) {
+            d.print(" ");
+            d.setTextColor(kPins[i].func_color, BLACK);
+            d.print(kPins[i].func);
+        }
+    }
+
+    const int note_x = label_x + 52;
+    d.setTextSize(1);
+    d.setTextColor(APP_COLOR_HINT, BLACK);
+    d.setCursor(note_x, sock_y + sock_inset + 2);
+    d.print("module");
+    d.setCursor(note_x, sock_y + sock_inset + 14);
+    d.setTextColor(CYAN, BLACK);
+    d.print("SDA=G2");
+    d.setCursor(note_x, sock_y + sock_inset + 26);
+    d.setTextColor(YELLOW, BLACK);
+    d.print("SCL=G1");
+    d.setCursor(note_x, sock_y + sock_inset + 38);
+    d.setTextColor(APP_COLOR_ERROR, BLACK);
+    d.print("VCC=5V");
+    d.setCursor(note_x, sock_y + sock_inset + 50);
+    d.setTextColor(APP_COLOR_HINT, BLACK);
+    d.print("GND=GND");
+
+    drawAppHelpFooter(g_help_page, pages);
 }
 
 static void drawHelpPage() {
     const int n = fillRadioHelpLines(g_help_lines);
+    const int text_pages = appHelpPageCount(n);
+    if (g_help_kind == RadioHelpKind::Main && g_help_page >= text_pages) {
+        drawRadioGroveHelpPage();
+        return;
+    }
     drawAppHelpLines(radioHelpSubtitle(), g_help_lines, n, g_help_page);
 }
 
@@ -1898,6 +2093,8 @@ static void beginSeek(const bool up) {
     if (!g_ready || g_seeking) {
         return;
     }
+    // 硬件搜台从芯片当前频点起步；先对准界面显示的频率，避免从波段头/尾起扫
+    g_radio.setFrequency(g_freq, true);
     g_seeking = true;
     g_auto_scanning = false;
     g_seek_up = up;
@@ -2209,6 +2406,19 @@ static bool handleTunerInput(const Keyboard_Class::KeysState& status, const Stri
     return true;
 }
 
+static void selectFirstSavedStation() {
+    g_active_slot = -1;
+    for (int i = 0; i < g_station_count; ++i) {
+        if (!isPresetValid(g_presets[i])) {
+            continue;
+        }
+        g_active_slot = i;
+        g_sel_slot = i;
+        g_freq = g_presets[i].freq;
+        return;
+    }
+}
+
 static void loadPresetSlot(const int idx) {
     if (idx < 0 || idx >= g_station_count || !isPresetValid(g_presets[idx])) {
         return;
@@ -2219,6 +2429,40 @@ static void loadPresetSlot(const int idx) {
     drawRadioChrome();
 }
 
+// 未选中已存台时，按当前频率找下一/上一台，而不是直接跳到列表头或尾
+static int presetIndexFromCurrentFreq(const int delta) {
+    int best = -1;
+    uint16_t best_freq = 0;
+    int wrap = -1;
+    uint16_t wrap_freq = 0;
+    for (int i = 0; i < g_station_count; ++i) {
+        if (!isPresetValid(g_presets[i])) {
+            continue;
+        }
+        const uint16_t f = g_presets[i].freq;
+        if (delta > 0) {
+            if (f > g_freq && (best < 0 || f < best_freq)) {
+                best = i;
+                best_freq = f;
+            }
+            if (wrap < 0 || f < wrap_freq) {
+                wrap = i;
+                wrap_freq = f;
+            }
+        } else {
+            if (f < g_freq && (best < 0 || f > best_freq)) {
+                best = i;
+                best_freq = f;
+            }
+            if (wrap < 0 || f > wrap_freq) {
+                wrap = i;
+                wrap_freq = f;
+            }
+        }
+    }
+    return best >= 0 ? best : wrap;
+}
+
 // [] 遍历全部已存电台；跳过空/无效
 static void cycleSavedPreset(const int delta) {
     if (delta == 0 || g_station_count <= 0) {
@@ -2227,12 +2471,9 @@ static void cycleSavedPreset(const int delta) {
     const int span = g_station_count;
     int start = g_active_slot;
     if (start < 0 || start >= span) {
-        for (int i = 0; i < span; ++i) {
-            const int idx = (delta > 0) ? i : (span - 1 - i);
-            if (isPresetValid(g_presets[idx])) {
-                loadPresetSlot(idx);
-                return;
-            }
+        const int idx = presetIndexFromCurrentFreq(delta);
+        if (idx >= 0) {
+            loadPresetSlot(idx);
         }
         return;
     }
@@ -2685,6 +2926,8 @@ void enterRadioApp() {
     g_bat_shown_level = -1; // 进入时强制采一次电量
     g_bat_drawn = false;
     g_bat_sample_ms = 0;
+    g_clock_shown_key = -2;
+    g_clock_poll_ms = 0;
     g_rssi_pending = false;
     g_rssi_kick_ms = 0;
     g_rds_poll_ms = 0;
@@ -2694,6 +2937,7 @@ void enterRadioApp() {
     loadTunerSettings(); // 先读频段，再装电台
     loadRadioPresets();
     clampFreqToBand();
+    selectFirstSavedStation(); // 无芯片时也先显示第一台
     M5Cardputer.Display.wakeup();
     M5Cardputer.Display.powerSaveOff();
     M5Cardputer.Display.fillScreen(BLACK);
@@ -2708,6 +2952,10 @@ void enterRadioApp() {
     if (g_ready) {
         applyTunerToChip();
         clampFreqToBand();
+        selectFirstSavedStation(); // 按当前芯片频段重选第一台
+        if (g_active_slot < 0) {
+            clampFreqToBand(); // 无已存台则保持中间频点
+        }
         g_radio.setFrequency(g_freq);
         FmTuner::Status st{};
         if (g_radio.readStatus(st)) {
@@ -2849,6 +3097,13 @@ void updateRadioApp() {
     }
 
     const uint32_t now = millis();
+    if (g_view == RadioView::Main && now - g_clock_poll_ms >= 1000) {
+        g_clock_poll_ms = now;
+        const int clock_key = radioClockKey();
+        if (clock_key != g_clock_shown_key) {
+            drawRadioMainPartial(RADIO_DIRTY_FREQ);
+        }
+    }
     if (radioCanAutoBlank() && (now - g_last_input_ms) >= RADIO_BLANK_IDLE_MS) {
         blankRadioDisplay();
         return;
