@@ -1,12 +1,9 @@
 #include "app_ls027.h"
 #include "app_common.h"
-#include "app_config.h"
-#include "app_device_icons.h"
 #include "app_ex_i2c.h"
 #include "app_header.h"
 #include <Adafruit_SharpMem.h>
 #include <SPI.h>
-#include <cmath>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -31,21 +28,24 @@ static constexpr uint16_t LS027_W = 400;
 static constexpr uint16_t LS027_H = 240;
 static constexpr uint32_t LS027_SPI_HZ = 2000000;
 static constexpr uint32_t LS027_VCOM_MS = 500;
-static constexpr uint32_t LS027_ANIM_MS = 45;
 static constexpr uint32_t LS027_CLOCK_MS = 200;
-static constexpr int LS027_HELP_LINES = 35;
+static constexpr int LS027_HELP_LINES = 24;
+static constexpr int LS027_PX_GAP = 1; // 点阵字相邻点之间留 1px
+static constexpr int LS027_CLOCK_DOT_MIN = 1;
+static constexpr int LS027_CLOCK_DOT_MAX = 7; // 再大 HH:MM:SS 会超出屏宽
 static constexpr int LS027_CLASSIC_W = 6; // Adafruit 默认字体步进
 static constexpr int LS027_CLASSIC_H = 8;
 static constexpr int LS027_BLACK = 0;
 static constexpr int LS027_WHITE = 1;
+static constexpr uint32_t LS027_ANIM_MS = 45;
+static constexpr int SNOW_COUNT = 72;
+static constexpr int SPARK_COUNT = 48;
+static constexpr int BURST_SPARKS = 16;
 static constexpr int LS027_BPL = LS027_W / 8;
 static constexpr int LS027_BUF_BYTES = (LS027_W * LS027_H) / 8;
 static constexpr uint8_t LS027_WRITECMD = 0x01; // 与 Adafruit SharpMem 相同，LSB first
 static constexpr uint8_t LS027_VCOM_BIT = 0x02;
 static constexpr uint8_t LS027_CLEAR_BIT = 0x04;
-static constexpr int SNOW_COUNT = 72;
-static constexpr int SPARK_COUNT = 48;
-static constexpr int BURST_SPARKS = 16;
 static constexpr int LIVE_ROW_DISP = 3;
 static constexpr int LIVE_ROW_PAT = 4;
 static constexpr int LIVE_ROW_VCOM = 5;
@@ -57,6 +57,14 @@ enum class Ls027View : uint8_t {
 };
 
 enum class Ls027Pattern : uint8_t {
+    Fonts = 0,
+    PxStopwatch,
+    PxTimer,
+    PxClock,
+    Test,
+};
+
+enum class Ls027Test : uint8_t {
     Grid = 0,
     Check1,
     Check2,
@@ -66,32 +74,8 @@ enum class Ls027Pattern : uint8_t {
     Snow,
     Fireworks,
     Bars,
-    Fonts,
-    Clock,
-    ClockLarge,
-    ClockSmall,
-    ClockFull,
-    ClockHuge,
-    Stopwatch,
-    Calendar,
-    Mijia,
     Count,
 };
-
-static const char* LS027_CAL_WD[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
-static const char* LS027_CAL_MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-static const char* LS027_MIJIA_CATALOG[] = {
-    "light",    "lamp2",   "bslamp2", "fan",         "plug",        "sensor_ht",
-    "airpurifier", "camera", "cooker", "fryer",      "juicer",      "wifispeaker",
-    "default",  nullptr,
-};
-static constexpr int LS027_MIJIA_COLS = 5;
-static constexpr int LS027_MIJIA_ROWS = 2;
-static constexpr int LS027_MIJIA_PAGE = LS027_MIJIA_COLS * LS027_MIJIA_ROWS;
-
-static const char* LS027_WDAY[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
-                                  "Thursday", "Friday", "Saturday"};
 
 struct SnowFlake {
     int16_t x;
@@ -119,46 +103,50 @@ static bool g_disp_on = false;
 static bool g_help_visible = false;
 static int g_help_page = 0;
 static Ls027View g_view = Ls027View::Live;
-static Ls027Pattern g_pattern = Ls027Pattern::Grid;
+static Ls027Pattern g_pattern = Ls027Pattern::Fonts;
+static bool g_cleared = false;
 static uint16_t g_refresh_count = 0;
 static uint32_t g_last_vcom_ms = 0;
-static uint32_t g_last_anim_ms = 0;
 static char g_status_msg[32] = "not init";
 static uint8_t g_vcom = LS027_VCOM_BIT;
 static uint8_t* g_sent_buf = nullptr;
 static bool g_sent_valid = false;
 static bool g_live_drawn = false;
 static bool g_drawn_disp_on = false;
-static Ls027Pattern g_drawn_pattern = Ls027Pattern::Grid;
+static Ls027Pattern g_drawn_pattern = Ls027Pattern::Fonts;
 static uint16_t g_drawn_refresh_count = 0;
 static char g_drawn_status[32] = "";
+static int g_font_index = 0;
+static int g_clock_sec = -1;
+static int g_clock_dot = 4;
+static uint32_t g_last_clock_ms = 0;
+enum class PxTimerPhase : uint8_t {
+    Setup = 0,
+    Running,
+    Paused,
+    Done,
+};
+static uint8_t g_px_glyphs[128][5];
+static bool g_px_glyphs_ready = false;
+static bool g_pxsw_running = false;
+static uint32_t g_pxsw_accum_ms = 0;
+static uint32_t g_pxsw_start_ms = 0;
+static PxTimerPhase g_tm_phase = PxTimerPhase::Setup;
+static int g_tm_fields[3] = {0, 5, 0}; // h m s
+static int g_tm_field = 1;
+static uint32_t g_tm_end_ms = 0;
+static uint32_t g_tm_remain_ms = 0;
+static uint32_t g_tm_drawn_sec = 0xFFFFFFFFu;
+static uint8_t g_tm_beeps = 0;
+static uint32_t g_tm_next_beep_ms = 0;
+
+static Ls027Test g_test = Ls027Test::Grid;
+static bool g_test_invert = false;
+static bool g_sent_inverted = false;
+static uint32_t g_last_anim_ms = 0;
 static SnowFlake g_snow[SNOW_COUNT];
 static Spark g_sparks[SPARK_COUNT];
 static uint8_t g_firework_cooldown = 0;
-static M5Canvas g_canvas(&M5Cardputer.Display);
-static bool g_canvas_ok = false;
-static int g_font_index = 0;
-static int g_clock_sec = -1;
-static uint32_t g_last_clock_ms = 0;
-static bool g_sw_running = false;
-static uint32_t g_sw_accum_ms = 0;
-static uint32_t g_sw_start_ms = 0;
-static uint32_t g_sw_fps_window_ms = 0;
-static uint16_t g_sw_frames = 0;
-static uint16_t g_sw_fps = 0;
-static uint16_t g_sw_frame_ms = 0;
-static bool g_sw_page_ready = false;
-static bool g_sw_drawn_running = false;
-static uint16_t g_sw_drawn_fps = 0xFFFF;
-static uint16_t g_sw_drawn_frame_ms = 0xFFFF;
-static int g_cal_year = 2026;
-static int g_cal_month = 1;
-static int g_cal_today_y = -1;
-static int g_cal_today_m = -1;
-static int g_cal_today_d = -1;
-static bool g_cal_has_today = false;
-static int g_mijia_page = 0;
-
 static const int8_t kBurstDx[BURST_SPARKS] = {3, 2, 0, -2, -3, -2, 0, 2, 3, 1, -1, -3, -3, -1, 1, 3};
 static const int8_t kBurstDy[BURST_SPARKS] = {0, 2, 3, 2, 0, -2, -3, -2, 1, 3, 3, 1, -1, -3, -3, -1};
 
@@ -197,59 +185,23 @@ static void ensureLs027Spi() {
     g_ls027_spi.begin(LS027_SCK, LS027_MISO, LS027_MOSI, -1);
 }
 
-static bool isAnimPattern(const Ls027Pattern pattern) {
-    return pattern == Ls027Pattern::Snow || pattern == Ls027Pattern::Fireworks;
-}
-
-static bool isClockPattern(const Ls027Pattern pattern) {
-    return pattern == Ls027Pattern::Clock || pattern == Ls027Pattern::ClockLarge ||
-           pattern == Ls027Pattern::ClockSmall || pattern == Ls027Pattern::ClockFull ||
-           pattern == Ls027Pattern::ClockHuge;
-}
-
 static void resetLcdText() {
     ls027GfxResetText(g_lcd);
 }
 
 static const char* patternName(const Ls027Pattern pattern) {
     switch (pattern) {
-        case Ls027Pattern::Check1:
-            return "1x1";
-        case Ls027Pattern::Check2:
-            return "2x2";
-        case Ls027Pattern::Check4:
-            return "4x4";
-        case Ls027Pattern::SolidBlack:
-            return "BLACK";
-        case Ls027Pattern::SolidSplit:
-            return "SPLIT";
-        case Ls027Pattern::Snow:
-            return "SNOW";
-        case Ls027Pattern::Fireworks:
-            return "FIREWORK";
-        case Ls027Pattern::Bars:
-            return "BARS";
+        case Ls027Pattern::PxStopwatch:
+            return "PXSW";
+        case Ls027Pattern::PxTimer:
+            return "TIMER";
+        case Ls027Pattern::PxClock:
+            return "PXCLK";
+        case Ls027Pattern::Test:
+            return "TEST";
         case Ls027Pattern::Fonts:
-            return "FONTS";
-        case Ls027Pattern::Clock:
-            return "CLOCK";
-        case Ls027Pattern::ClockLarge:
-            return "BIGCLK";
-        case Ls027Pattern::ClockSmall:
-            return "SMLCLK";
-        case Ls027Pattern::ClockFull:
-            return "FULLCLK";
-        case Ls027Pattern::ClockHuge:
-            return "MAXCLK";
-        case Ls027Pattern::Stopwatch:
-            return "SWATCH";
-        case Ls027Pattern::Calendar:
-            return "CAL";
-        case Ls027Pattern::Mijia:
-            return "MIJIA";
-        case Ls027Pattern::Grid:
         default:
-            return "GRID";
+            return "FONTS";
     }
 }
 
@@ -486,50 +438,76 @@ static void drawFireworksFrame() {
     }
 }
 
-static bool ensureCanvas() {
-    if (g_canvas_ok) {
-        return true;
+static const char* testName(const Ls027Test test) {
+    switch (test) {
+        case Ls027Test::Check1:
+            return "1x1";
+        case Ls027Test::Check2:
+            return "2x2";
+        case Ls027Test::Check4:
+            return "4x4";
+        case Ls027Test::SolidBlack:
+            return "BLACK";
+        case Ls027Test::SolidSplit:
+            return "SPLIT";
+        case Ls027Test::Snow:
+            return "SNOW";
+        case Ls027Test::Fireworks:
+            return "FIREWORK";
+        case Ls027Test::Bars:
+            return "BARS";
+        case Ls027Test::Grid:
+        default:
+            return "GRID";
     }
-    g_canvas.setColorDepth(1);
-    g_canvas_ok = g_canvas.createSprite(LS027_W, LS027_H);
-    return g_canvas_ok;
 }
 
-static void releaseCanvas() {
-    if (!g_canvas_ok) {
-        return;
+static void drawTestPage() {
+    resetLcdText();
+    switch (g_test) {
+        case Ls027Test::Check1:
+            drawCheckerPattern(1);
+            break;
+        case Ls027Test::Check2:
+            drawCheckerPattern(2);
+            break;
+        case Ls027Test::Check4:
+            drawCheckerPattern(4);
+            break;
+        case Ls027Test::SolidBlack:
+            drawSolidBlack();
+            break;
+        case Ls027Test::SolidSplit:
+            drawSolidSplit();
+            break;
+        case Ls027Test::Snow:
+            initSnow();
+            drawSnowFrame();
+            break;
+        case Ls027Test::Fireworks:
+            initFireworks();
+            drawFireworksFrame();
+            break;
+        case Ls027Test::Bars:
+            drawBarsPattern();
+            break;
+        case Ls027Test::Grid:
+        default:
+            drawGridPattern();
+            break;
     }
-    g_canvas.deleteSprite();
-    g_canvas_ok = false;
 }
 
-static void applyCanvasFont(const lgfx::IFont* font, const uint8_t text_size) {
-    if (font != nullptr) {
-        g_canvas.setFont(font);
-        g_canvas.setTextSize(1);
-    } else {
-        g_canvas.setFont(&fonts::Font0);
-        g_canvas.setTextSize(text_size);
-    }
-    g_canvas.setTextDatum(textdatum_t::top_left);
-    g_canvas.setTextWrap(false, false);
-    g_canvas.setTextColor(TFT_BLACK, TFT_WHITE);
+static bool isTestAnim() {
+    return g_pattern == Ls027Pattern::Test &&
+           (g_test == Ls027Test::Snow || g_test == Ls027Test::Fireworks);
 }
 
-static void blitCanvasToLcd() {
-    uint8_t* buf = g_lcd.getBuffer();
-    if (buf == nullptr) {
-        return;
-    }
-    memset(buf, 0xFF, LS027_BUF_BYTES);
-    for (int y = 0; y < LS027_H; ++y) {
-        for (int x = 0; x < LS027_W; ++x) {
-            if (g_canvas.readPixel(x, y) == 0) {
-                // Adafruit SharpMem：每字节 LSB 是该组最左像素
-                buf[(y * LS027_W + x) / 8] &= static_cast<uint8_t>(~(1u << (x & 7)));
-            }
-        }
-    }
+static void setTestStatus() {
+    char msg[24];
+    snprintf(msg, sizeof(msg), "%d/%d %s%s", static_cast<int>(g_test) + 1,
+             static_cast<int>(Ls027Test::Count), testName(g_test), g_test_invert ? " inv" : "");
+    setLs027Status(msg);
 }
 
 static bool readLs027Time(struct tm& out, const char*& source) {
@@ -565,597 +543,292 @@ static bool readLs027Time(struct tm& out, const char*& source) {
     return false;
 }
 
-static void drawHand(const int cx, const int cy, const float turns, const int len) {
-    const float rad = (turns * 6.2831853f) - 1.5707963f;
-    const int x = cx + static_cast<int>(std::lround(std::cos(rad) * static_cast<float>(len)));
-    const int y = cy + static_cast<int>(std::lround(std::sin(rad) * static_cast<float>(len)));
-    g_lcd.drawLine(cx, cy, x, y, LS027_BLACK);
-}
-
 static void drawFontPage() {
     g_lcd.clearDisplayBuffer();
     ls027GfxDrawFontPage(g_lcd, g_font_index, LS027_W, LS027_H);
 }
 
-static void drawAnalogClock() {
-    g_lcd.clearDisplayBuffer();
-    struct tm timeinfo{};
-    const char* source = "none";
-    const bool ok = readLs027Time(timeinfo, source);
-    const int cx = LS027_W / 2;
-    const int cy = LS027_H / 2;
-    const int radius = 108;
-    g_lcd.drawCircle(cx, cy, radius, LS027_BLACK);
-    g_lcd.drawCircle(cx, cy, radius - 1, LS027_BLACK);
-    for (int i = 0; i < 60; ++i) {
-        const float rad = (static_cast<float>(i) / 60.0f) * 6.2831853f - 1.5707963f;
-        const int outer = radius - 4;
-        const int inner = (i % 5 == 0) ? radius - 16 : radius - 10;
-        const int x0 = cx + static_cast<int>(std::lround(std::cos(rad) * static_cast<float>(inner)));
-        const int y0 = cy + static_cast<int>(std::lround(std::sin(rad) * static_cast<float>(inner)));
-        const int x1 = cx + static_cast<int>(std::lround(std::cos(rad) * static_cast<float>(outer)));
-        const int y1 = cy + static_cast<int>(std::lround(std::sin(rad) * static_cast<float>(outer)));
-        g_lcd.drawLine(x0, y0, x1, y1, LS027_BLACK);
-    }
-    if (!ok) {
-        g_lcd.setTextColor(LS027_BLACK);
-        g_lcd.setTextSize(2);
-        g_lcd.setCursor(cx - 48, cy - 8);
-        g_lcd.print("NO TIME");
-        g_clock_sec = -2;
+static void ensurePixelGlyphs() {
+    if (g_px_glyphs_ready) {
         return;
     }
-    const float sec = static_cast<float>(timeinfo.tm_sec) / 60.0f;
-    const float minute = (static_cast<float>(timeinfo.tm_min) + sec) / 60.0f;
-    const float hour =
-        (static_cast<float>(timeinfo.tm_hour % 12) + static_cast<float>(timeinfo.tm_min) / 60.0f) /
-        12.0f;
-    drawHand(cx, cy, hour, 52);
-    drawHand(cx, cy, hour, 51);
-    drawHand(cx, cy, minute, 74);
-    drawHand(cx, cy, sec, 90);
-    g_lcd.fillCircle(cx, cy, 3, LS027_BLACK);
-    g_clock_sec = timeinfo.tm_sec;
-}
-
-static void drawDigitalClock(const bool large) {
-    struct tm timeinfo{};
-    const char* source = "none";
-    const bool ok = readLs027Time(timeinfo, source);
-    char text[16];
-    if (ok) {
-        snprintf(text, sizeof(text), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
-                 timeinfo.tm_sec);
-        g_clock_sec = timeinfo.tm_sec;
-    } else {
-        strncpy(text, "--:--:--", sizeof(text) - 1);
-        text[sizeof(text) - 1] = '\0';
-    }
-
-    if (!ensureCanvas()) {
-        g_lcd.clearDisplayBuffer();
-        g_lcd.setTextColor(LS027_BLACK);
-        g_lcd.setTextSize(large ? 4 : 2);
-        g_lcd.setCursor(large ? 40 : 120, large ? 96 : 108);
-        g_lcd.print(text);
+    GFXcanvas1 glyph(8, 8);
+    if (glyph.getBuffer() == nullptr) {
         return;
     }
-
-    g_canvas.fillScreen(TFT_WHITE);
-    if (large) {
-        applyCanvasFont(&fonts::Font7, 1);
-        const int tw = g_canvas.textWidth(text);
-        const int th = g_canvas.fontHeight();
-        g_canvas.setCursor((LS027_W - tw) / 2, (LS027_H - th) / 2);
-        g_canvas.print(text);
-    } else {
-        applyCanvasFont(&fonts::TomThumb, 1);
-        g_canvas.setCursor(8, 8);
-        g_canvas.print(text);
-        applyCanvasFont(&fonts::Font0, 1);
-        g_canvas.setCursor(8, 24);
-        g_canvas.print(ok ? source : "set time in Time app");
+    for (int ch = 32; ch < 127; ++ch) {
+        glyph.fillScreen(0);
+        glyph.drawChar(0, 0, static_cast<unsigned char>(ch), 1, 0, 1);
+        for (int col = 0; col < 5; ++col) {
+            uint8_t bits = 0;
+            for (int row = 0; row < 8; ++row) {
+                if (glyph.getPixel(col, row)) {
+                    bits |= static_cast<uint8_t>(1u << row);
+                }
+            }
+            g_px_glyphs[ch][col] = bits;
+        }
     }
-    blitCanvasToLcd();
+    g_px_glyphs_ready = true;
 }
 
-static void drawHugeClock() {
-    struct tm timeinfo{};
-    const char* source = "none";
-    const bool ok = readLs027Time(timeinfo, source);
-    char text[16];
-    if (ok) {
-        snprintf(text, sizeof(text), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
-                 timeinfo.tm_sec);
-        g_clock_sec = timeinfo.tm_sec;
-    } else {
-        strncpy(text, "--:--:--", sizeof(text) - 1);
-        text[sizeof(text) - 1] = '\0';
-        g_clock_sec = -2;
-    }
-
-    // 400x240：8 字 * 6px，左右留 8px → sx=8；上下留 8px → sy=28，铺满屏幕
-    constexpr int margin = 8;
-    constexpr int chars = 8;
-    const int sx = (LS027_W - margin * 2) / (chars * LS027_CLASSIC_W);
-    const int sy = (LS027_H - margin * 2) / LS027_CLASSIC_H;
-    const int tw = chars * LS027_CLASSIC_W * sx;
-    const int th = LS027_CLASSIC_H * sy;
-    g_lcd.clearDisplayBuffer();
-    resetLcdText();
-    g_lcd.setTextSize(static_cast<uint8_t>(sx), static_cast<uint8_t>(sy));
-    g_lcd.setCursor((LS027_W - tw) / 2, (LS027_H - th) / 2);
-    g_lcd.print(text);
-    resetLcdText();
-}
-
-static void drawFullClock() {
-    struct tm timeinfo{};
-    const char* source = "none";
-    const bool ok = readLs027Time(timeinfo, source);
-    if (!ensureCanvas()) {
-        drawDigitalClock(false);
-        return;
-    }
-    g_canvas.fillScreen(TFT_WHITE);
-    applyCanvasFont(&fonts::Font2, 1);
-    g_canvas.setCursor(12, 10);
-    if (ok) {
-        g_canvas.print(LS027_WDAY[timeinfo.tm_wday]);
-    } else {
-        g_canvas.print("NO TIME");
-    }
-
-    applyCanvasFont(&fonts::Font0, 1);
-    g_canvas.setCursor(12, 36);
-    if (ok) {
-        char date_buf[24];
-        snprintf(date_buf, sizeof(date_buf), "%04d-%02d-%02d", timeinfo.tm_year + 1900,
-                 timeinfo.tm_mon + 1, timeinfo.tm_mday);
-        g_canvas.print(date_buf);
-    } else {
-        g_canvas.print("set time in Time app");
-    }
-
-    applyCanvasFont(&fonts::Font7, 1);
-    char time_buf[16];
-    if (ok) {
-        snprintf(time_buf, sizeof(time_buf), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
-                 timeinfo.tm_sec);
-        g_clock_sec = timeinfo.tm_sec;
-    } else {
-        strncpy(time_buf, "--:--:--", sizeof(time_buf) - 1);
-        time_buf[sizeof(time_buf) - 1] = '\0';
-    }
-    const int tw = g_canvas.textWidth(time_buf);
-    g_canvas.setCursor((LS027_W - tw) / 2, 78);
-    g_canvas.print(time_buf);
-
-    applyCanvasFont(&fonts::Font2, 1);
-    g_canvas.setCursor(12, 168);
-    g_canvas.print("src ");
-    g_canvas.print(source);
-    g_canvas.setCursor(12, 192);
-    g_canvas.print("tz  ");
-    g_canvas.print(getAppTimezone());
-    applyCanvasFont(&fonts::Font0, 1);
-    g_canvas.setCursor(12, 220);
-    g_canvas.print("[] cycle clock faces");
-    blitCanvasToLcd();
-}
-
-static uint32_t stopwatchElapsedMs() {
-    if (g_sw_running) {
-        return g_sw_accum_ms + (millis() - g_sw_start_ms);
-    }
-    return g_sw_accum_ms;
-}
-
-static void drawStopwatchPage() {
-    const uint32_t elapsed = stopwatchElapsedMs();
-    const uint32_t minutes = elapsed / 60000u;
-    const uint32_t seconds = (elapsed / 1000u) % 60u;
-    const uint32_t millis_part = elapsed % 1000u;
-    char time_buf[20];
-    snprintf(time_buf, sizeof(time_buf), "%02lu:%02lu.%03lu", static_cast<unsigned long>(minutes),
-             static_cast<unsigned long>(seconds), static_cast<unsigned long>(millis_part));
-    char fps_buf[32];
-    snprintf(fps_buf, sizeof(fps_buf), "%u fps  %u ms", static_cast<unsigned>(g_sw_fps),
-             static_cast<unsigned>(g_sw_frame_ms));
-
-    // 默认字体等比放大：先铺满可用宽度，高度按同一倍率适配；只擦时间带
-    constexpr int margin = 8;
-    constexpr int chars = 9; // MM:SS.mmm
-    constexpr int time_y = 56;
-    const int scale = (LS027_W - margin * 2) / (chars * LS027_CLASSIC_W);
-    const int tw = chars * LS027_CLASSIC_W * scale;
-    const int th = LS027_CLASSIC_H * scale;
-    const int fps_y = time_y + th + 16;
-
-    if (!g_sw_page_ready) {
-        g_lcd.clearDisplayBuffer();
-        resetLcdText();
-        g_lcd.setTextSize(1);
-        g_lcd.setCursor(12, LS027_H - 16);
-        g_lcd.print("BtnGO pause");
-        g_sw_page_ready = true;
-        g_sw_drawn_running = !g_sw_running;
-        g_sw_drawn_fps = 0xFFFF;
-        g_sw_drawn_frame_ms = 0xFFFF;
-    }
-
-    if (g_sw_drawn_running != g_sw_running) {
-        resetLcdText();
-        g_lcd.fillRect(0, 8, LS027_W, 20, LS027_WHITE);
-        g_lcd.setTextSize(2);
-        g_lcd.setCursor(12, 10);
-        g_lcd.print(g_sw_running ? "STOPWATCH RUN" : "STOPWATCH PAUSE");
-        g_sw_drawn_running = g_sw_running;
-    }
-
-    resetLcdText();
-    g_lcd.fillRect(0, time_y, LS027_W, th, LS027_WHITE);
-    g_lcd.setTextSize(static_cast<uint8_t>(scale));
-    g_lcd.setCursor((LS027_W - tw) / 2, time_y);
-    g_lcd.print(time_buf);
-
-    if (g_sw_drawn_fps != g_sw_fps || g_sw_drawn_frame_ms != g_sw_frame_ms) {
-        resetLcdText();
-        g_lcd.fillRect(0, fps_y, LS027_W, 20, LS027_WHITE);
-        g_lcd.setTextSize(2);
-        g_lcd.setCursor(12, fps_y);
-        g_lcd.print(fps_buf);
-        g_sw_drawn_fps = g_sw_fps;
-        g_sw_drawn_frame_ms = g_sw_frame_ms;
-    }
-}
-
-static void resetStopwatch() {
-    g_sw_running = true;
-    g_sw_accum_ms = 0;
-    g_sw_start_ms = millis();
-    g_sw_fps_window_ms = millis();
-    g_sw_frames = 0;
-    g_sw_fps = 0;
-    g_sw_frame_ms = 0;
-    g_sw_page_ready = false;
-}
-
-static void toggleStopwatch() {
-    if (g_pattern != Ls027Pattern::Stopwatch) {
-        return;
-    }
-    if (g_sw_running) {
-        g_sw_accum_ms += millis() - g_sw_start_ms;
-        g_sw_running = false;
-    } else {
-        g_sw_start_ms = millis();
-        g_sw_running = true;
-        g_sw_fps_window_ms = millis();
-        g_sw_frames = 0;
-    }
-}
-
-static void drawClockFace() {
-    switch (g_pattern) {
-        case Ls027Pattern::ClockLarge:
-            drawDigitalClock(true);
-            break;
-        case Ls027Pattern::ClockSmall:
-            drawDigitalClock(false);
-            break;
-        case Ls027Pattern::ClockFull:
-            drawFullClock();
-            break;
-        case Ls027Pattern::ClockHuge:
-            drawHugeClock();
-            break;
-        case Ls027Pattern::Clock:
-        default:
-            drawAnalogClock();
-            break;
-    }
-}
-
-static int ls027DaysInMonth(const int year, const int month) {
-    static const int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    if (month < 1 || month > 12) {
-        return 30;
-    }
-    if (month == 2) {
-        const bool leap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
-        return leap ? 29 : 28;
-    }
-    return kDays[month - 1];
-}
-
-static int ls027FirstWeekday(const int year, const int month) {
-    struct tm t{};
-    t.tm_year = year - 1900;
-    t.tm_mon = month - 1;
-    t.tm_mday = 1;
-    t.tm_hour = 12;
-    t.tm_isdst = -1;
-    if (mktime(&t) == static_cast<time_t>(-1)) {
+static int pixelTextWidth(const char* text, const int dot = 3) {
+    const int n = static_cast<int>(strlen(text));
+    if (n == 0) {
         return 0;
     }
-    return t.tm_wday;
+    return (n * LS027_CLASSIC_W - 1) * (dot + LS027_PX_GAP) - LS027_PX_GAP;
 }
 
-static void refreshLs027CalendarToday() {
-    struct tm timeinfo{};
-    const char* source = "none";
-    if (!readLs027Time(timeinfo, source)) {
-        g_cal_has_today = false;
-        return;
-    }
-    g_cal_today_y = timeinfo.tm_year + 1900;
-    g_cal_today_m = timeinfo.tm_mon + 1;
-    g_cal_today_d = timeinfo.tm_mday;
-    g_cal_has_today = true;
+static int pixelTextHeight(const int dot = 3) {
+    return 7 * (dot + LS027_PX_GAP) - LS027_PX_GAP;
 }
 
-static void jumpLs027CalendarToday() {
-    refreshLs027CalendarToday();
-    if (g_cal_has_today) {
-        g_cal_year = g_cal_today_y;
-        g_cal_month = g_cal_today_m;
-    }
+static int pixelTextY(const int dot = 3) {
+    return (LS027_H - pixelTextHeight(dot)) / 2;
 }
 
-static void shiftLs027CalendarMonth(const int delta) {
-    int m = g_cal_month + delta;
-    int y = g_cal_year;
-    while (m < 1) {
-        m += 12;
-        y--;
-    }
-    while (m > 12) {
-        m -= 12;
-        y++;
-    }
-    if (y < 1970) {
-        y = 1970;
-        m = 1;
-    }
-    if (y > 2099) {
-        y = 2099;
-        m = 12;
-    }
-    g_cal_year = y;
-    g_cal_month = m;
-}
-
-static void drawCalendarPage() {
-    refreshLs027CalendarToday();
-    const int week_start =
-        getAppConfig().week_start == WeekStartDay::Monday ? 1 : 0;
-    constexpr int cols = 7;
-    constexpr int rows = 6;
-    constexpr int grid_top = 52;
-    const int cell_w = LS027_W / cols;
-    const int cell_h = (LS027_H - grid_top) / rows;
-    const int dim = ls027DaysInMonth(g_cal_year, g_cal_month);
-    const int first_weekday = ls027FirstWeekday(g_cal_year, g_cal_month);
-    const int start = (first_weekday - week_start + cols) % cols;
-    const bool mark_today =
-        g_cal_has_today && g_cal_year == g_cal_today_y && g_cal_month == g_cal_today_m;
-
-    g_lcd.clearDisplayBuffer();
-    resetLcdText();
-    g_lcd.setTextSize(3);
-    g_lcd.setTextColor(LS027_BLACK);
-    char title[20];
-    snprintf(title, sizeof(title), "%d %s", g_cal_year, LS027_CAL_MON[g_cal_month - 1]);
-    const int tw = static_cast<int>(strlen(title)) * LS027_CLASSIC_W * 3;
-    g_lcd.setCursor((LS027_W - tw) / 2, 6);
-    g_lcd.print(title);
-
-    g_lcd.setTextSize(2);
-    for (int c = 0; c < cols; ++c) {
-        const int weekday = (week_start + c) % cols;
-        const int x = c * cell_w + (cell_w - 24) / 2;
-        g_lcd.setCursor(x, 32);
-        g_lcd.print(LS027_CAL_WD[weekday]);
-    }
-
-    for (int day = 1; day <= dim; ++day) {
-        const int idx = start + day - 1;
-        const int row = idx / cols;
-        const int col = idx % cols;
-        if (row >= rows) {
-            break;
+static void drawPixelText(const int x, const int y, const char* text, const int dot) {
+    ensurePixelGlyphs();
+    const int pitch = dot + LS027_PX_GAP;
+    for (int i = 0; text[i] != '\0'; ++i) {
+        const uint8_t ch = static_cast<uint8_t>(text[i]);
+        if (ch >= 128) {
+            continue;
         }
-        const int x = col * cell_w;
-        const int y = grid_top + row * cell_h;
-        char buf[4];
-        snprintf(buf, sizeof(buf), "%d", day);
-        const int dw = static_cast<int>(strlen(buf)) * LS027_CLASSIC_W * 2;
-        const int tx = x + (cell_w - dw) / 2;
-        const int ty = y + (cell_h - 16) / 2;
-        if (mark_today && day == g_cal_today_d) {
-            g_lcd.fillRect(x + 4, y + 2, cell_w - 8, cell_h - 4, LS027_BLACK);
-            g_lcd.setTextColor(LS027_WHITE);
-        } else {
-            g_lcd.setTextColor(LS027_BLACK);
-        }
-        g_lcd.setTextSize(2);
-        g_lcd.setCursor(tx, ty);
-        g_lcd.print(buf);
-    }
-
-    if (!g_cal_has_today) {
-        resetLcdText();
-        g_lcd.setCursor(8, LS027_H - 12);
-        g_lcd.print("clock unset");
-    }
-}
-
-static bool loadLs027MijiaIcon(const char* model, uint16_t* out) {
-    const char* basename = deviceIconBasenameForModel(model);
-    char rgb_path[48];
-    snprintf(rgb_path, sizeof(rgb_path), "%s/%s.rgb565", DEVICE_ICON_NATIVE_DIR, basename);
-    if (loadRgb565File(rgb_path, out, DEVICE_ICON_NATIVE_PX, DEVICE_ICON_NATIVE_PX)) {
-        return true;
-    }
-    return decodePngToRgb565(deviceIconPathForModel(model, false), out, DEVICE_ICON_NATIVE_PX,
-                             DEVICE_ICON_NATIVE_PX);
-}
-
-static void blitLs027MijiaIcon(const uint16_t* px, const int x, const int y) {
-    for (int iy = 0; iy < DEVICE_ICON_NATIVE_PX; ++iy) {
-        for (int ix = 0; ix < DEVICE_ICON_NATIVE_PX; ++ix) {
-            const uint16_t c = px[iy * DEVICE_ICON_NATIVE_PX + ix];
-            const int r = (c >> 11) & 31;
-            const int g = (c >> 5) & 63;
-            const int b = c & 31;
-            if (r + (g >> 1) + b > 10) {
-                g_lcd.drawPixel(x + ix, y + iy, LS027_BLACK);
+        const int gx = x + i * LS027_CLASSIC_W * pitch;
+        for (int col = 0; col < 5; ++col) {
+            const uint8_t bits = g_px_glyphs[ch][col];
+            for (int row = 0; row < LS027_CLASSIC_H; ++row) {
+                if (bits & (1u << row)) {
+                    g_lcd.fillRect(gx + col * pitch, y + row * pitch, dot, dot, LS027_BLACK);
+                }
             }
         }
     }
 }
 
-static int ls027MijiaItemCount() {
-    const int devices = getAppConfig().device_count;
-    if (devices > 0) {
-        return devices;
-    }
-    int n = 0;
-    while (LS027_MIJIA_CATALOG[n] != nullptr) {
-        ++n;
-    }
-    return n;
-}
-
-static int ls027MijiaPageCount() {
-    const int n = ls027MijiaItemCount();
-    return n <= 0 ? 1 : (n + LS027_MIJIA_PAGE - 1) / LS027_MIJIA_PAGE;
-}
-
-static void drawMijiaPage() {
-    const int page_count = ls027MijiaPageCount();
-    if (g_mijia_page >= page_count) {
-        g_mijia_page = 0;
-    }
-    const int start = g_mijia_page * LS027_MIJIA_PAGE;
-    const int total = ls027MijiaItemCount();
-    const bool from_config = getAppConfig().device_count > 0;
-    uint16_t* icon_px = static_cast<uint16_t*>(
-        malloc(static_cast<size_t>(DEVICE_ICON_NATIVE_PX) * DEVICE_ICON_NATIVE_PX * 2u));
-
-    g_lcd.clearDisplayBuffer();
+static void drawCenteredLabel(const int y, const uint8_t size, const char* text) {
     resetLcdText();
-    g_lcd.setTextSize(2);
-    g_lcd.setTextColor(LS027_BLACK);
-    g_lcd.setCursor(8, 6);
-    g_lcd.print(from_config ? "MIJIA DEVICES" : "MIJIA ICONS");
-    char page_buf[16];
-    snprintf(page_buf, sizeof(page_buf), "%d/%d", g_mijia_page + 1, page_count);
-    g_lcd.setCursor(LS027_W - 8 - static_cast<int>(strlen(page_buf)) * 12, 6);
-    g_lcd.print(page_buf);
+    g_lcd.setTextSize(size);
+    const int w = static_cast<int>(strlen(text)) * LS027_CLASSIC_W * size;
+    g_lcd.setCursor((LS027_W - w) / 2, y);
+    g_lcd.print(text);
+}
 
-    constexpr int icon = DEVICE_ICON_NATIVE_PX;
-    const int gap_x = (LS027_W - LS027_MIJIA_COLS * icon) / (LS027_MIJIA_COLS + 1);
-    constexpr int origin_y = 28;
-    constexpr int row_h = 104;
+static int drawPixelTimePage(const char* title, const char* text, const char* status,
+                             const char* hint, const int dot = 3) {
+    const int y = pixelTextY(dot);
+    g_lcd.clearDisplayBuffer();
+    drawCenteredLabel(y - 40, 2, title);
+    const int x = (LS027_W - pixelTextWidth(text, dot)) / 2;
+    drawPixelText(x, y, text, dot);
+    if (status != nullptr) {
+        drawCenteredLabel(y + pixelTextHeight(dot) + 28, 2, status);
+    }
+    if (hint != nullptr) {
+        drawCenteredLabel(LS027_H - 16, 1, hint);
+    }
+    resetLcdText();
+    return x;
+}
 
-    for (int slot = 0; slot < LS027_MIJIA_PAGE; ++slot) {
-        const int item = start + slot;
-        if (item >= total) {
+static uint32_t pxStopwatchElapsedMs() {
+    if (g_pxsw_running) {
+        return g_pxsw_accum_ms + (millis() - g_pxsw_start_ms);
+    }
+    return g_pxsw_accum_ms;
+}
+
+static void resetPxStopwatch() {
+    g_pxsw_running = false;
+    g_pxsw_accum_ms = 0;
+    g_pxsw_start_ms = 0;
+}
+
+static void togglePxStopwatch() {
+    if (g_pxsw_running) {
+        g_pxsw_accum_ms += millis() - g_pxsw_start_ms;
+        g_pxsw_running = false;
+    } else {
+        g_pxsw_start_ms = millis();
+        g_pxsw_running = true;
+    }
+}
+
+static void drawPxStopwatch() {
+    const uint32_t elapsed = pxStopwatchElapsedMs();
+    const unsigned long hours = elapsed / 3600000u;
+    const unsigned long minutes = (elapsed / 60000u) % 60u;
+    const unsigned long seconds = (elapsed / 1000u) % 60u;
+    const unsigned long ms = elapsed % 1000u;
+    char text[20];
+    if (hours > 0) {
+        snprintf(text, sizeof(text), "%lu:%02lu:%02lu.%03lu", hours, minutes, seconds, ms);
+    } else {
+        snprintf(text, sizeof(text), "%02lu:%02lu.%03lu", minutes, seconds, ms);
+    }
+    const char* status = g_pxsw_running ? "RUN" : (elapsed > 0 ? "PAUSE" : "READY");
+    drawPixelTimePage("STOPWATCH", text, status, "BtnGO start/pause   x reset");
+}
+
+static uint32_t pxTimerSetupMs() {
+    return (static_cast<uint32_t>(g_tm_fields[0]) * 3600u +
+            static_cast<uint32_t>(g_tm_fields[1]) * 60u + static_cast<uint32_t>(g_tm_fields[2])) *
+           1000u;
+}
+
+static uint32_t pxTimerRemainMs() {
+    switch (g_tm_phase) {
+        case PxTimerPhase::Setup:
+            return pxTimerSetupMs();
+        case PxTimerPhase::Running: {
+            const int32_t left = static_cast<int32_t>(g_tm_end_ms - millis());
+            return left > 0 ? static_cast<uint32_t>(left) : 0;
+        }
+        case PxTimerPhase::Paused:
+            return g_tm_remain_ms;
+        case PxTimerPhase::Done:
+        default:
+            return 0;
+    }
+}
+
+static uint32_t pxTimerDisplaySec() {
+    return (pxTimerRemainMs() + 999u) / 1000u;
+}
+
+static void stopPxTimerAlarm() {
+    if (g_tm_beeps > 0) {
+        g_tm_beeps = 0;
+        releaseSpeakerQuiet();
+    }
+}
+
+static void resetPxTimer() {
+    stopPxTimerAlarm();
+    g_tm_phase = PxTimerPhase::Setup;
+    g_tm_remain_ms = 0;
+}
+
+static void togglePxTimer() {
+    switch (g_tm_phase) {
+        case PxTimerPhase::Setup: {
+            const uint32_t total = pxTimerSetupMs();
+            if (total == 0) {
+                return;
+            }
+            g_tm_end_ms = millis() + total;
+            g_tm_phase = PxTimerPhase::Running;
             break;
         }
-        const int col = slot % LS027_MIJIA_COLS;
-        const int row = slot / LS027_MIJIA_COLS;
-        const int x = gap_x + col * (icon + gap_x);
-        const int y = origin_y + row * row_h;
-        const char* model = nullptr;
-        const char* label = "device";
-        if (from_config) {
-            const MijiaDevice& dev = getAppConfig().devices[item];
-            model = dev.model;
-            label = mijiaDeviceDisplayName(dev);
-        } else {
-            model = LS027_MIJIA_CATALOG[item];
-            label = model;
-        }
-        bool drawn = false;
-        if (icon_px != nullptr && loadLs027MijiaIcon(model, icon_px)) {
-            blitLs027MijiaIcon(icon_px, x, y);
-            drawn = true;
-        }
-        if (!drawn) {
-            g_lcd.drawRect(x, y, icon, icon, LS027_BLACK);
-        }
-        g_lcd.setTextSize(1);
-        g_lcd.setTextColor(LS027_BLACK);
-        char name[12];
-        snprintf(name, sizeof(name), "%.10s", label);
-        const int nw = static_cast<int>(strlen(name)) * LS027_CLASSIC_W;
-        g_lcd.setCursor(x + (icon - nw) / 2, y + icon + 4);
-        g_lcd.print(name);
+        case PxTimerPhase::Running:
+            g_tm_remain_ms = pxTimerRemainMs();
+            g_tm_phase = PxTimerPhase::Paused;
+            break;
+        case PxTimerPhase::Paused:
+            g_tm_end_ms = millis() + g_tm_remain_ms;
+            g_tm_phase = PxTimerPhase::Running;
+            break;
+        case PxTimerPhase::Done:
+            resetPxTimer();
+            break;
     }
-    if (icon_px != nullptr) {
-        free(icon_px);
+}
+
+static void adjustPxTimer(const int delta) {
+    const int limit = g_tm_field == 0 ? 100 : 60;
+    g_tm_fields[g_tm_field] = (g_tm_fields[g_tm_field] + delta + limit) % limit;
+}
+
+static void drawPxTimer() {
+    const uint32_t total = pxTimerDisplaySec();
+    char text[12];
+    snprintf(text, sizeof(text), "%02lu:%02lu:%02lu", static_cast<unsigned long>(total / 3600u),
+             static_cast<unsigned long>((total / 60u) % 60u),
+             static_cast<unsigned long>(total % 60u));
+    const char* status = "SET";
+    const char* hint = "BtnGO start   ,/ field   ;. adjust";
+    if (g_tm_phase == PxTimerPhase::Running) {
+        status = "RUN";
+        hint = "BtnGO pause   x reset";
+    } else if (g_tm_phase == PxTimerPhase::Paused) {
+        status = "PAUSE";
+        hint = "BtnGO resume   x reset";
+    } else if (g_tm_phase == PxTimerPhase::Done) {
+        status = "DONE";
+        hint = "BtnGO / x reset";
+    }
+    const int x = drawPixelTimePage("TIMER", text, status, hint);
+    if (g_tm_phase == PxTimerPhase::Setup) {
+        const int fx = x + g_tm_field * 3 * LS027_CLASSIC_W * (3 + LS027_PX_GAP);
+        g_lcd.fillRect(fx, pixelTextY() + pixelTextHeight() + 6, pixelTextWidth("00"), 3,
+                       LS027_BLACK);
+    }
+    g_tm_drawn_sec = total;
+}
+
+// 返回 true 表示倒计时刚结束
+static bool pollPxTimer() {
+    const uint32_t now = millis();
+    bool expired = false;
+    if (g_tm_phase == PxTimerPhase::Running && pxTimerRemainMs() == 0) {
+        g_tm_phase = PxTimerPhase::Done;
+        g_tm_remain_ms = 0;
+        g_tm_beeps = 4; // 3 声 + 收尾静音
+        g_tm_next_beep_ms = now;
+        expired = true;
+    }
+    if (g_tm_beeps > 0 && static_cast<int32_t>(now - g_tm_next_beep_ms) >= 0) {
+        if (g_tm_beeps == 1) {
+            stopPxTimerAlarm();
+        } else {
+            playUiTone(1200.0f, 150);
+            --g_tm_beeps;
+            g_tm_next_beep_ms = now + 300;
+        }
+    }
+    return expired;
+}
+
+static void drawPxClock() {
+    const int dot = g_clock_dot;
+    struct tm timeinfo{};
+    const char* source = "none";
+    char text[16];
+    if (readLs027Time(timeinfo, source)) {
+        snprintf(text, sizeof(text), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
+                 timeinfo.tm_sec);
+        g_clock_sec = timeinfo.tm_sec;
+        char date[24];
+        snprintf(date, sizeof(date), "%04d-%02d-%02d", timeinfo.tm_year + 1900,
+                 timeinfo.tm_mon + 1, timeinfo.tm_mday);
+        drawPixelTimePage("TIME", text, date, nullptr, dot);
+    } else {
+        g_clock_sec = -2;
+        drawPixelTimePage("TIME", "--:--:--", "NO TIME", "set time in Time app", dot);
     }
 }
 
 static void applyPattern() {
     resetLcdText();
-    g_sw_page_ready = false;
+    g_cleared = false;
     switch (g_pattern) {
-        case Ls027Pattern::Check1:
-            drawCheckerPattern(1);
+        case Ls027Pattern::PxStopwatch:
+            drawPxStopwatch();
             break;
-        case Ls027Pattern::Check2:
-            drawCheckerPattern(2);
+        case Ls027Pattern::PxTimer:
+            drawPxTimer();
             break;
-        case Ls027Pattern::Check4:
-            drawCheckerPattern(4);
+        case Ls027Pattern::PxClock:
+            drawPxClock();
             break;
-        case Ls027Pattern::SolidBlack:
-            drawSolidBlack();
-            break;
-        case Ls027Pattern::SolidSplit:
-            drawSolidSplit();
-            break;
-        case Ls027Pattern::Snow:
-            initSnow();
-            drawSnowFrame();
-            break;
-        case Ls027Pattern::Fireworks:
-            initFireworks();
-            drawFireworksFrame();
-            break;
-        case Ls027Pattern::Bars:
-            drawBarsPattern();
+        case Ls027Pattern::Test:
+            drawTestPage();
             break;
         case Ls027Pattern::Fonts:
-            drawFontPage();
-            break;
-        case Ls027Pattern::Clock:
-        case Ls027Pattern::ClockLarge:
-        case Ls027Pattern::ClockSmall:
-        case Ls027Pattern::ClockFull:
-        case Ls027Pattern::ClockHuge:
-            g_clock_sec = -1;
-            drawClockFace();
-            break;
-        case Ls027Pattern::Stopwatch:
-            resetStopwatch();
-            drawStopwatchPage();
-            break;
-        case Ls027Pattern::Calendar:
-            jumpLs027CalendarToday();
-            drawCalendarPage();
-            break;
-        case Ls027Pattern::Mijia:
-            g_mijia_page = 0;
-            drawMijiaPage();
-            break;
-        case Ls027Pattern::Grid:
         default:
-            drawGridPattern();
+            drawFontPage();
             break;
     }
 }
@@ -1186,10 +859,19 @@ static bool ensureSentBuf() {
     return g_sent_buf != nullptr;
 }
 
+static bool panelInverted() {
+    return g_pattern == Ls027Pattern::Test && g_test_invert && !g_cleared;
+}
+
 static void sendLs027Line(const uint8_t* buf, const int y) {
     uint8_t line[LS027_BPL + 2];
     line[0] = static_cast<uint8_t>(y + 1);
     memcpy(line + 1, buf + y * LS027_BPL, LS027_BPL);
+    if (panelInverted()) {
+        for (int i = 1; i <= LS027_BPL; ++i) {
+            line[i] = static_cast<uint8_t>(~line[i]);
+        }
+    }
     line[LS027_BPL + 1] = 0x00;
     // ESP32 transfer(buf, n) 会覆盖发送缓冲，每行单独填
     g_ls027_spi.transfer(line, sizeof(line));
@@ -1205,6 +887,10 @@ static void refreshPanel() {
         return;
     }
     const bool have_shadow = ensureSentBuf();
+    if (panelInverted() != g_sent_inverted) {
+        g_sent_valid = false;
+        g_sent_inverted = panelInverted();
+    }
     beginLs027Txn();
     g_ls027_spi.transfer(static_cast<uint8_t>(g_vcom | LS027_WRITECMD));
     toggleLs027Vcom();
@@ -1245,6 +931,7 @@ static void clearPanelWhite() {
     g_ls027_spi.transfer(clear_data, 2);
     toggleLs027Vcom();
     endLs027Txn();
+    g_sent_inverted = false;
     if (ensureSentBuf()) {
         memset(g_sent_buf, 0xFF, LS027_BUF_BYTES);
         g_sent_valid = true;
@@ -1279,34 +966,23 @@ static void fillHelpLines(AppHelpLine* lines) {
     lines[n++] = appHelpText("VDD/VDDA = #6 5VOUT");
     lines[n++] = appHelpLabelText("SCS", APP_COLOR_LABEL, " G5 EXT #13, active HIGH");
     lines[n++] = appHelpLabelText("DISP", APP_COLOR_LABEL, " G6 EXT #5, drive HIGH");
-    lines[n++] = appHelpKey('1', "grid test pattern");
-    lines[n++] = appHelpKey('2', "1x1 checker");
-    lines[n++] = appHelpKey('3', "2x2 checker");
-    lines[n++] = appHelpKey('4', "4x4 checker");
-    lines[n++] = appHelpKey('5', "solid black");
-    lines[n++] = appHelpKey('6', "solid split blocks");
-    lines[n++] = appHelpKey('7', "snow animation");
-    lines[n++] = appHelpKey('8', "fireworks animation");
-    lines[n++] = appHelpKey('9', "vertical bars");
+    lines[n++] = appHelpKey('t', "test patterns and animations");
+    lines[n++] = appHelpText("test: ;. switch, i invert");
     lines[n++] = appHelpKey('f', "Adafruit GFX library fonts");
-    lines[n++] = appHelpKey('t', "analog clock, second hand");
-    lines[n++] = appHelpKey('l', "large font clock");
-    lines[n++] = appHelpKey('s', "small font clock");
-    lines[n++] = appHelpKey('d', "full date / time / source");
-    lines[n++] = appHelpKey('b', "near full-screen clock");
-    lines[n++] = appHelpKey('p', "stopwatch MM:SS.mmm, fast refresh");
-    lines[n++] = appHelpKey('a', "month calendar");
-    lines[n++] = appHelpKey('m', "Mijia device icons");
-    lines[n++] = appHelpText("[] / arrows: font, clock, month, page");
-    lines[n++] = appHelpText("calendar: t today, - = year");
-    lines[n++] = appHelpBadge("BtnGO", "stopwatch pause / run");
+    lines[n++] = appHelpText("[] / arrows: change font");
+    lines[n++] = appHelpKey('q', "dot-matrix stopwatch with ms");
+    lines[n++] = appHelpKey('e', "dot-matrix countdown timer");
+    lines[n++] = appHelpKey('k', "dot-matrix current time");
+    lines[n++] = appHelpText("clock: - = change time size");
+    lines[n++] = appHelpKey('x', "reset stopwatch / timer");
+    lines[n++] = appHelpText("timer: ,/ field, ;. adjust");
+    lines[n++] = appHelpBadge("BtnGO", "stopwatch / timer run");
     lines[n++] = appHelpKey('r', "redraw / re-init panel");
     lines[n++] = appHelpKey('w', "pin map");
     lines[n++] = appHelpKey('c', "clear to white");
     lines[n++] = appHelpKey('i', "invert framebuffer");
     lines[n++] = appHelpKey('o', "DISP on / off");
     lines[n++] = appHelpText("SPI 2 MHz, LSB first, Mode 0");
-    lines[n++] = appHelpText("VCOM toggled every refresh");
     lines[n++] = appHelpText("No backlight; use ambient light");
     (void)n;
 }
@@ -1431,27 +1107,15 @@ static void cyclePattern(const Ls027Pattern pattern) {
     if (g_ok) {
         applyPattern();
         refreshPanel();
-        g_last_anim_ms = millis();
         g_last_clock_ms = millis();
-        setLs027Status(patternName(pattern));
-    }
-    drawLs027Screen();
-}
-
-static Ls027Pattern nextClockPattern(const int delta) {
-    static const Ls027Pattern kFaces[] = {Ls027Pattern::Clock, Ls027Pattern::ClockLarge,
-                                          Ls027Pattern::ClockSmall, Ls027Pattern::ClockFull,
-                                          Ls027Pattern::ClockHuge};
-    constexpr int n = 5;
-    int idx = 0;
-    for (int i = 0; i < n; ++i) {
-        if (kFaces[i] == g_pattern) {
-            idx = i;
-            break;
+        g_last_anim_ms = millis();
+        if (pattern == Ls027Pattern::Test) {
+            setTestStatus();
+        } else {
+            setLs027Status(patternName(pattern));
         }
     }
-    idx = (idx + delta + n) % n;
-    return kFaces[idx];
+    drawLs027Screen();
 }
 
 static int getDemoNavDelta(const Keyboard_Class::KeysState& status) {
@@ -1471,18 +1135,6 @@ static int getDemoNavDelta(const Keyboard_Class::KeysState& status) {
     return 0;
 }
 
-static void stepAnimation() {
-    if (g_pattern == Ls027Pattern::Snow) {
-        stepSnow();
-        drawSnowFrame();
-        return;
-    }
-    if (g_pattern == Ls027Pattern::Fireworks) {
-        stepFireworks();
-        drawFireworksFrame();
-    }
-}
-
 } // namespace
 
 void enterLs027App() {
@@ -1491,7 +1143,9 @@ void enterLs027App() {
     g_help_visible = false;
     g_help_page = 0;
     g_view = Ls027View::Live;
-    g_pattern = Ls027Pattern::Grid;
+    g_pattern = Ls027Pattern::Fonts;
+    g_test = Ls027Test::Grid;
+    g_test_invert = false;
     g_refresh_count = 0;
     setLs027Status("init...");
     if (!beginPanel()) {
@@ -1503,8 +1157,8 @@ void enterLs027App() {
 void leaveLs027App() {
     g_help_visible = false;
     g_app_open = false;
-    g_sw_running = false;
-    releaseCanvas();
+    resetPxStopwatch();
+    resetPxTimer();
     setDispPin(false);
     idleChipSelect();
 }
@@ -1514,80 +1168,68 @@ void updateLs027App() {
         return;
     }
     const uint32_t now = millis();
-    if (g_pattern == Ls027Pattern::Stopwatch) {
-        const bool btn_a = M5Cardputer.BtnA.wasPressed();
-        if (!g_help_visible && btn_a) {
-            toggleStopwatch();
-            drawStopwatchPage();
-            refreshPanel();
-            refreshLivePage();
-        }
-        if (g_sw_running) {
-            const uint32_t t0 = millis();
-            drawStopwatchPage();
-            refreshPanel();
-            g_sw_frame_ms = static_cast<uint16_t>(millis() - t0);
-            ++g_sw_frames;
-            if (now - g_sw_fps_window_ms >= 1000) {
-                g_sw_fps = g_sw_frames;
-                g_sw_frames = 0;
-                g_sw_fps_window_ms = now;
+    const bool timer_expired = pollPxTimer();
+    if (!g_cleared) {
+        if (isTestAnim()) {
+            if (now - g_last_anim_ms >= LS027_ANIM_MS) {
+                if (g_test == Ls027Test::Snow) {
+                    stepSnow();
+                    drawSnowFrame();
+                } else {
+                    stepFireworks();
+                    drawFireworksFrame();
+                }
+                refreshPanel();
+                g_last_anim_ms = now;
                 refreshLivePage();
             }
-        } else if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
-            refreshPanel();
-            refreshLivePage();
+            return;
         }
-        return;
-    }
-    if (isClockPattern(g_pattern)) {
-        if (now - g_last_clock_ms >= LS027_CLOCK_MS) {
+        if (g_pattern == Ls027Pattern::PxStopwatch) {
+            if (!g_help_visible && M5Cardputer.BtnA.wasPressed()) {
+                togglePxStopwatch();
+                drawPxStopwatch();
+                refreshPanel();
+                refreshLivePage();
+            }
+            if (g_pxsw_running) {
+                drawPxStopwatch();
+                refreshPanel();
+                if (now - g_last_clock_ms >= 1000) {
+                    g_last_clock_ms = now;
+                    refreshLivePage();
+                }
+                return;
+            }
+        } else if (g_pattern == Ls027Pattern::PxTimer) {
+            bool redraw = timer_expired;
+            if (!g_help_visible && M5Cardputer.BtnA.wasPressed()) {
+                togglePxTimer();
+                redraw = true;
+            } else if (g_tm_phase == PxTimerPhase::Running &&
+                       pxTimerDisplaySec() != g_tm_drawn_sec) {
+                redraw = true;
+            }
+            if (redraw) {
+                drawPxTimer();
+                refreshPanel();
+                refreshLivePage();
+                return;
+            }
+        } else if (g_pattern == Ls027Pattern::PxClock &&
+                   now - g_last_clock_ms >= LS027_CLOCK_MS) {
             struct tm timeinfo{};
             const char* source = "none";
             const bool ok = readLs027Time(timeinfo, source);
             const int sec = ok ? timeinfo.tm_sec : -2;
+            g_last_clock_ms = now;
             if (sec != g_clock_sec) {
-                drawClockFace();
+                drawPxClock();
                 refreshPanel();
                 refreshLivePage();
+                return;
             }
-            g_last_clock_ms = now;
         }
-        if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
-            refreshPanel();
-            refreshLivePage();
-        }
-        return;
-    }
-    if (isAnimPattern(g_pattern)) {
-        if (now - g_last_anim_ms >= LS027_ANIM_MS) {
-            stepAnimation();
-            refreshPanel();
-            g_last_anim_ms = now;
-            refreshLivePage();
-        }
-        return;
-    }
-    if (g_pattern == Ls027Pattern::Calendar) {
-        if (now - g_last_clock_ms >= 30000) {
-            const int py = g_cal_today_y;
-            const int pm = g_cal_today_m;
-            const int pd = g_cal_today_d;
-            const bool ph = g_cal_has_today;
-            refreshLs027CalendarToday();
-            if (ph != g_cal_has_today || py != g_cal_today_y || pm != g_cal_today_m ||
-                pd != g_cal_today_d) {
-                drawCalendarPage();
-                refreshPanel();
-                refreshLivePage();
-            }
-            g_last_clock_ms = now;
-        }
-        if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
-            refreshPanel();
-            refreshLivePage();
-        }
-        return;
     }
     if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
         refreshPanel();
@@ -1646,109 +1288,75 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
             drawLs027Screen();
             return;
         }
-        if (c == '1') {
-            cyclePattern(Ls027Pattern::Grid);
-            return;
-        }
-        if (c == '2') {
-            cyclePattern(Ls027Pattern::Check1);
-            return;
-        }
-        if (c == '3') {
-            cyclePattern(Ls027Pattern::Check2);
-            return;
-        }
-        if (c == '4') {
-            cyclePattern(Ls027Pattern::Check4);
-            return;
-        }
-        if (c == '5') {
-            cyclePattern(Ls027Pattern::SolidBlack);
-            return;
-        }
-        if (c == '6') {
-            cyclePattern(Ls027Pattern::SolidSplit);
-            return;
-        }
-        if (c == '7') {
-            cyclePattern(Ls027Pattern::Snow);
-            return;
-        }
-        if (c == '8') {
-            cyclePattern(Ls027Pattern::Fireworks);
-            return;
-        }
-        if (c == '9') {
-            cyclePattern(Ls027Pattern::Bars);
+        if (c == 't') {
+            cyclePattern(Ls027Pattern::Test);
             return;
         }
         if (c == 'f') {
             cyclePattern(Ls027Pattern::Fonts);
             return;
         }
-        if (c == 't') {
-            if (g_pattern == Ls027Pattern::Calendar) {
-                jumpLs027CalendarToday();
-                drawCalendarPage();
-                refreshPanel();
-                setLs027Status("today");
-                drawLs027Screen();
-                return;
-            }
-            cyclePattern(Ls027Pattern::Clock);
+        if (c == 'q') {
+            cyclePattern(Ls027Pattern::PxStopwatch);
             return;
         }
-        if (g_pattern == Ls027Pattern::Calendar && (c == '-' || c == '=')) {
-            g_cal_year += (c == '=') ? 1 : -1;
-            if (g_cal_year < 1970) {
-                g_cal_year = 1970;
-            }
-            if (g_cal_year > 2099) {
-                g_cal_year = 2099;
-            }
-            drawCalendarPage();
+        if (c == 'e') {
+            cyclePattern(Ls027Pattern::PxTimer);
+            return;
+        }
+        if (c == 'k') {
+            cyclePattern(Ls027Pattern::PxClock);
+            return;
+        }
+        if (g_ok && g_pattern == Ls027Pattern::PxClock &&
+            (c == '-' || c == '_' || c == '=' || c == '+')) {
+            const int step = (c == '=' || c == '+') ? 1 : -1;
+            g_clock_dot = constrain(g_clock_dot + step, LS027_CLOCK_DOT_MIN, LS027_CLOCK_DOT_MAX);
+            g_cleared = false;
+            drawPxClock();
             refreshPanel();
-            setLs027Status("calendar");
+            char msg[16];
+            snprintf(msg, sizeof(msg), "clock %dx", g_clock_dot);
+            setLs027Status(msg);
+            refreshLivePage();
+            return;
+        }
+        if (c == 'x' && g_ok) {
+            if (g_pattern == Ls027Pattern::PxStopwatch) {
+                resetPxStopwatch();
+                drawPxStopwatch();
+            } else if (g_pattern == Ls027Pattern::PxTimer) {
+                resetPxTimer();
+                drawPxTimer();
+            } else {
+                continue;
+            }
+            g_cleared = false;
+            refreshPanel();
+            setLs027Status("reset");
             drawLs027Screen();
-            return;
-        }
-        if (c == 'l') {
-            cyclePattern(Ls027Pattern::ClockLarge);
-            return;
-        }
-        if (c == 's') {
-            cyclePattern(Ls027Pattern::ClockSmall);
-            return;
-        }
-        if (c == 'd') {
-            cyclePattern(Ls027Pattern::ClockFull);
-            return;
-        }
-        if (c == 'b') {
-            cyclePattern(Ls027Pattern::ClockHuge);
-            return;
-        }
-        if (c == 'p') {
-            cyclePattern(Ls027Pattern::Stopwatch);
-            return;
-        }
-        if (c == 'a') {
-            cyclePattern(Ls027Pattern::Calendar);
-            return;
-        }
-        if (c == 'm') {
-            cyclePattern(Ls027Pattern::Mijia);
             return;
         }
         if (c == 'c') {
             if (g_ok) {
-                g_pattern = Ls027Pattern::Grid;
+                g_cleared = true;
                 clearPanelWhite();
                 ++g_refresh_count;
                 g_last_vcom_ms = millis();
                 setLs027Status("cleared");
             }
             drawLs027Screen();
+            return;
+        }
+        if (c == 'i' && g_ok && g_pattern == Ls027Pattern::Test) {
+            g_test_invert = !g_test_invert;
+            if (g_cleared) {
+                g_cleared = false;
+                drawTestPage();
+            }
+            refreshPanel();
+            setTestStatus();
+            refreshLivePage();
             return;
         }
         if (c == 'i') {
@@ -1772,6 +1380,77 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
         }
     }
 
+    if (g_pattern == Ls027Pattern::PxTimer) {
+        if (!g_ok || g_tm_phase != PxTimerPhase::Setup) {
+            return;
+        }
+        int field_delta = getBracketNavDelta(status);
+        int value_delta = 0;
+        for (const uint8_t hid : status.hid_keys) {
+            if (hid == 0x50 || hid == 0x36) {
+                field_delta = -1;
+            } else if (hid == 0x4F || hid == 0x38) {
+                field_delta = 1;
+            } else if (hid == 0x52 || hid == 0x33) {
+                value_delta = 1;
+            } else if (hid == 0x51 || hid == 0x37) {
+                value_delta = -1;
+            }
+        }
+        for (const char c : status.word) {
+            if (c == ',') {
+                field_delta = -1;
+            } else if (c == '/') {
+                field_delta = 1;
+            } else if (c == ';') {
+                value_delta = 1;
+            } else if (c == '.') {
+                value_delta = -1;
+            }
+        }
+        if (field_delta == 0 && value_delta == 0) {
+            return;
+        }
+        g_tm_field = (g_tm_field + field_delta + 3) % 3;
+        if (value_delta != 0) {
+            adjustPxTimer(value_delta);
+        }
+        g_cleared = false;
+        drawPxTimer();
+        refreshPanel();
+        refreshLivePage();
+        return;
+    }
+
+    if (g_pattern == Ls027Pattern::Test) {
+        int step = 0;
+        for (const uint8_t hid : status.hid_keys) {
+            if (hid == 0x52 || hid == 0x33) {
+                step = -1;
+            } else if (hid == 0x51 || hid == 0x37) {
+                step = 1;
+            }
+        }
+        for (const char c : status.word) {
+            if (c == ';') {
+                step = -1;
+            } else if (c == '.') {
+                step = 1;
+            }
+        }
+        if (step != 0 && g_ok) {
+            const int count = static_cast<int>(Ls027Test::Count);
+            g_test = static_cast<Ls027Test>((static_cast<int>(g_test) + step + count) % count);
+            g_cleared = false;
+            drawTestPage();
+            refreshPanel();
+            g_last_anim_ms = millis();
+            setTestStatus();
+            refreshLivePage();
+        }
+        return;
+    }
+
     const int delta = getDemoNavDelta(status);
     if (delta == 0 || !g_ok) {
         return;
@@ -1779,30 +1458,10 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
     if (g_pattern == Ls027Pattern::Fonts) {
         const int font_count = ls027GfxFontCount();
         g_font_index = (g_font_index + delta + font_count) % font_count;
+        g_cleared = false;
         drawFontPage();
         refreshPanel();
         setLs027Status(ls027GfxFontName(g_font_index));
-        drawLs027Screen();
-        return;
-    }
-    if (isClockPattern(g_pattern)) {
-        cyclePattern(nextClockPattern(delta));
-        return;
-    }
-    if (g_pattern == Ls027Pattern::Calendar) {
-        shiftLs027CalendarMonth(delta);
-        drawCalendarPage();
-        refreshPanel();
-        setLs027Status("calendar");
-        drawLs027Screen();
-        return;
-    }
-    if (g_pattern == Ls027Pattern::Mijia) {
-        const int pages = ls027MijiaPageCount();
-        g_mijia_page = (g_mijia_page + delta + pages) % pages;
-        drawMijiaPage();
-        refreshPanel();
-        setLs027Status("mijia");
         drawLs027Screen();
     }
 }
@@ -1833,41 +1492,27 @@ bool handleLs027Back() {
 }
 
 bool isLs027StopwatchActive() {
-    return g_app_open && g_ok && g_pattern == Ls027Pattern::Stopwatch && g_sw_running &&
-           !g_help_visible;
+    return g_app_open && g_ok && !g_cleared && g_pattern == Ls027Pattern::PxStopwatch &&
+           g_pxsw_running && !g_help_visible;
 }
 
 void getLs027ShotFeature(char* out, const size_t out_len) {
     if (out == nullptr || out_len == 0) {
         return;
     }
-    const char* feature = "live";
+    const char* feature = "fonts";
     if (g_help_visible) {
         feature = "help";
     } else if (g_view == Ls027View::Wire) {
         feature = "wire";
-    } else if (g_pattern == Ls027Pattern::Snow) {
-        feature = "snow";
-    } else if (g_pattern == Ls027Pattern::Fireworks) {
-        feature = "fireworks";
-    } else if (g_pattern == Ls027Pattern::Fonts) {
-        feature = "fonts";
-    } else if (g_pattern == Ls027Pattern::Clock) {
-        feature = "clock";
-    } else if (g_pattern == Ls027Pattern::ClockLarge) {
-        feature = "clock-large";
-    } else if (g_pattern == Ls027Pattern::ClockSmall) {
-        feature = "clock-small";
-    } else if (g_pattern == Ls027Pattern::ClockFull) {
-        feature = "clock-full";
-    } else if (g_pattern == Ls027Pattern::ClockHuge) {
-        feature = "clock-huge";
-    } else if (g_pattern == Ls027Pattern::Stopwatch) {
-        feature = "stopwatch";
-    } else if (g_pattern == Ls027Pattern::Calendar) {
-        feature = "calendar";
-    } else if (g_pattern == Ls027Pattern::Mijia) {
-        feature = "mijia";
+    } else if (g_pattern == Ls027Pattern::PxStopwatch) {
+        feature = "px-stopwatch";
+    } else if (g_pattern == Ls027Pattern::PxTimer) {
+        feature = "px-timer";
+    } else if (g_pattern == Ls027Pattern::PxClock) {
+        feature = "px-clock";
+    } else if (g_pattern == Ls027Pattern::Test) {
+        feature = "test";
     }
     strncpy(out, feature, out_len - 1);
     out[out_len - 1] = '\0';
