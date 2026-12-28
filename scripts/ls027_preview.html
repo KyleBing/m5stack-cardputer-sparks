@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LS027 预览</title>
+<style>
+  :root { color-scheme: dark; --bg:#15171a; --panel:#1e2126; --line:#30343b; --fg:#e6e8eb; --dim:#9aa1ab; --acc:#f2c14e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:13px/1.4 -apple-system, "PingFang SC", sans-serif; background:var(--bg); color:var(--fg); display:grid; grid-template-columns: 320px 1fr; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line); overflow:auto; padding:12px; }
+  main { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:16px; overflow:auto; }
+  h1 { font-size:15px; margin:0 0 10px; }
+  h2 { font-size:12px; color:var(--dim); margin:14px 0 6px; font-weight:600; }
+  .row { display:flex; gap:6px; align-items:center; margin:5px 0; flex-wrap:wrap; }
+  .row > label.k { width:52px; color:var(--dim); }
+  input[type=range] { flex:1; min-width:80px; }
+  input[type=number] { width:64px; }
+  input, select, button { background:#2a2e35; color:var(--fg); border:1px solid var(--line); border-radius:5px; padding:4px 7px; font:inherit; }
+  input[type=range], input[type=checkbox] { padding:0; accent-color:var(--acc); }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); color:#111; border-color:var(--acc); }
+  #status { padding:7px 9px; border-radius:6px; background:#2a2e35; }
+  #status.ok { color:#7fd88f; }
+  #status.bad { color:#f0a35e; }
+  #drop { border:1px dashed #555c66; border-radius:8px; padding:14px; text-align:center; color:var(--dim); cursor:pointer; }
+  body.dragging #drop { border-color:var(--acc); color:var(--acc); }
+  #list { max-height:150px; overflow:auto; margin-top:6px; }
+  .item { display:flex; justify-content:space-between; padding:4px 6px; border-radius:4px; cursor:pointer; }
+  .item span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item.sel { background:#3a3524; color:var(--acc); }
+  .item button { padding:0 6px; }
+  #stage { position:relative; line-height:0; box-shadow:0 0 0 10px #0b0c0e, 0 0 0 11px var(--line); touch-action:none; }
+  #view, #overlay { image-rendering:pixelated; }
+  #overlay { position:absolute; inset:0; cursor:move; }
+  #hint { color:var(--dim); }
+  #watchPath { flex:1; min-width:0; }
+  #props.off { opacity:.4; pointer-events:none; }
+  .err { color:#ff7b72; }
+  @media (max-width: 800px) { body { grid-template-columns:1fr; height:auto; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>LS027 实时预览</h1>
+  <div id="status">正在连接…</div>
+  <div class="row">
+    <label><input type="checkbox" id="auto" checked> 自动推送</label>
+    <button id="push" class="primary">推送</button>
+    <button id="link">释放串口</button>
+  </div>
+
+  <h2>图片</h2>
+  <div id="drop">拖入、粘贴或点击选择图片<br>PNG / SVG / JPG / WebP</div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div id="list"></div>
+  <div class="row">
+    <button id="arrange">自动排列</button>
+    <button id="clear">清空</button>
+  </div>
+
+  <h2>监听文件</h2>
+  <div class="row">
+    <input id="watchPath" placeholder="图片或文件夹路径">
+    <button id="watch">监听</button>
+  </div>
+  <div id="watchMsg" class="err"></div>
+
+  <h2>选中图片</h2>
+  <div id="props" class="off">
+    <div class="row"><label class="k">位置</label>X <input type="number" id="x"> Y <input type="number" id="y"></div>
+    <div class="row"><label class="k">缩放</label><input type="number" id="scale" step="0.1" min="0.05"><span id="size"></span></div>
+    <div class="row">
+      <button data-s="1">1×</button><button data-s="2">2×</button><button data-s="3">3×</button>
+      <button id="fit">铺满</button><button id="center">居中</button>
+    </div>
+    <div class="row"><label class="k">取墨</label>
+      <select id="mode">
+        <option value="luma">按亮度</option>
+        <option value="alpha">按透明度</option>
+      </select>
+      <label><input type="checkbox" id="inv"> 反色</label>
+    </div>
+    <div class="row"><label class="k">阈值</label><input type="range" id="thr" min="1" max="255"><span id="thrV"></span></div>
+    <div class="row"><label class="k">抖动</label>
+      <select id="dither">
+        <option value="none">无</option>
+        <option value="fs">Floyd–Steinberg</option>
+        <option value="bayer">Bayer</option>
+      </select>
+      <label><input type="checkbox" id="smooth"> 平滑缩放</label>
+    </div>
+    <div class="row">
+      <button id="dup">复制 2× 对比</button>
+      <button id="exportC">导出 C 数组</button>
+    </div>
+  </div>
+
+  <h2>整屏</h2>
+  <div class="row"><label><input type="checkbox" id="invertAll"> 整屏反色</label></div>
+  <div class="row">
+    <button id="exportBin">导出 .bin</button>
+    <button id="exportPng">导出 PNG</button>
+  </div>
+</aside>
+<main>
+  <div id="stage">
+    <canvas id="view" width="400" height="240"></canvas>
+    <canvas id="overlay" width="800" height="480"></canvas>
+  </div>
+  <div id="hint">拖动图片移动，方向键微调（Shift ×10），Delete 删除</div>
+</main>
+<script>
+const W = 400, H = 240;
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d');
+const overlay = $('overlay'), octx = overlay.getContext('2d');
+let items = [], sel = null, nextId = 1;
+let frame = new Uint8Array(W * H / 8);
+let ink = new Uint8Array(W * H);
+let watchRev = -1, enabled = true;
+
+function api(path, body) {
+  const opt = body === undefined ? {} : {
+    method: 'POST', headers: { 'X-LS027': '1' },
+    body: body instanceof Uint8Array ? body : JSON.stringify(body),
+  };
+  return fetch(path, opt).then(async r => {
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    return j;
+  });
+}
+
+function loadImage(blob, name) {
+  return new Promise((resolve, reject) => {
+    const type = /\.svg$/i.test(name) ? 'image/svg+xml' : blob.type;
+    const url = URL.createObjectURL(new Blob([blob], { type }));
+    const img = new Image();
+    img.onload = () => { img._url = url; resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('无法读取 ' + name)); };
+    img.src = url;
+  });
+}
+
+function natural(img) {
+  return [img.naturalWidth || 100, img.naturalHeight || 100];
+}
+
+function detectMode(img) {
+  const [nw, nh] = natural(img);
+  const c = document.createElement('canvas');
+  c.width = Math.min(nw, 128); c.height = Math.min(nh, 128);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let transparent = false, sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 250) transparent = true;
+    if (d[i + 3] > 128) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+  }
+  return transparent && n && sum / n > 160 ? 'alpha' : 'luma';
+}
+
+function dims(it) {
+  const [nw, nh] = natural(it.img);
+  return [Math.max(1, Math.round(nw * it.scale)), Math.max(1, Math.round(nh * it.scale))];
+}
+
+function fitScale(img, bw = W, bh = H) {
+  const [nw, nh] = natural(img);
+  return Math.min(bw / nw, bh / nh);
+}
+
+function makeItem(img, name, key = null) {
+  const s = Math.min(1, fitScale(img));
+  const it = { id: nextId++, img, name, key, x: 0, y: 0, scale: s, mode: detectMode(img),
+    inv: false, thr: 128, dither: 'none', smooth: s < 1 || /\.svg$/i.test(name), cache: null };
+  centerItem(it);
+  return it;
+}
+
+function centerItem(it) {
+  const [w, h] = dims(it);
+  it.x = Math.round((W - w) / 2); it.y = Math.round((H - h) / 2);
+}
+
+function arrange() {
+  const n = items.length;
+  if (!n) return;
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = W / cols, ch = H / rows;
+    const score = items.reduce((a, it) => a + Math.min(1, fitScale(it.img, cw - 8, ch - 8)), 0);
+    if (!best || score > best.score + 1e-6) best = { cols, rows, cw, ch, score };
+  }
+  items.forEach((it, i) => {
+    const c = i % best.cols, r = Math.floor(i / best.cols);
+    it.scale = n === 1 ? it.scale : Math.min(1, fitScale(it.img, best.cw - 8, best.ch - 8));
+    if (it.scale < 1) it.smooth = true;
+    const [w, h] = dims(it);
+    it.x = Math.round(c * best.cw + (best.cw - w) / 2);
+    it.y = Math.round(r * best.ch + (best.ch - h) / 2);
+  });
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+function rasterize(it) {
+  const key = [it.scale, it.mode, it.inv, it.thr, it.dither, it.smooth].join();
+  if (it.cache && it.cache.key === key && it.cache.img === it.img) return it.cache;
+  const [w, h] = dims(it);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingEnabled = it.smooth;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(it.img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  const g = new Float32Array(w * h);
+  let opaque = true;
+  for (let i = 0; i < w * h; i++) {
+    const a = d[i * 4 + 3] / 255;
+    if (a < 0.99) opaque = false;
+    let v;
+    if (it.mode === 'alpha') v = 255 * (1 - a);
+    else {
+      const l = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+      v = l * a + 255 * (1 - a);
+    }
+    g[i] = it.inv ? 255 - v : v;
+  }
+  const bits = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const i = y * w + xx;
+    const v = g[i];
+    let t = it.thr;
+    if (it.dither === 'bayer') t += (BAYER[(y & 3) * 4 + (xx & 3)] - 7.5) * 16;
+    const white = v >= t;
+    bits[i] = white ? 0 : 1;
+    if (it.dither === 'fs') {
+      const e = v - (white ? 255 : 0);
+      if (xx + 1 < w) g[i + 1] += e * 7 / 16;
+      if (y + 1 < h) {
+        if (xx > 0) g[i + w - 1] += e * 3 / 16;
+        g[i + w] += e * 5 / 16;
+        if (xx + 1 < w) g[i + w + 1] += e / 16;
+      }
+    }
+  }
+  it.cache = { key, img: it.img, w, h, bits, opaque: opaque || it.inv };
+  return it.cache;
+}
+
+function render() {
+  ink.fill(0);
+  for (const it of items) {
+    const r = rasterize(it);
+    for (let y = 0; y < r.h; y++) {
+      const fy = it.y + y;
+      if (fy < 0 || fy >= H) continue;
+      for (let x = 0; x < r.w; x++) {
+        const fx = it.x + x;
+        if (fx < 0 || fx >= W) continue;
+        const b = r.bits[y * r.w + x];
+        if (b || r.opaque) ink[fy * W + fx] = b;
+      }
+    }
+  }
+  const all = $('invertAll').checked;
+  const img = vctx.createImageData(W, H);
+  frame.fill(0);
+  for (let i = 0; i < W * H; i++) {
+    const black = all ? !ink[i] : !!ink[i];
+    if (!black) frame[i >> 3] |= 1 << (i & 7);
+    const v = black ? 24 : 214;
+    img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = black ? 24 : 206; img.data[i * 4 + 3] = 255;
+  }
+  vctx.putImageData(img, 0, 0);
+  octx.clearRect(0, 0, 800, 480);
+  if (sel) {
+    const [w, h] = dims(sel);
+    octx.strokeStyle = '#f2a900'; octx.lineWidth = 2; octx.setLineDash([6, 4]);
+    octx.strokeRect(sel.x * 2 - 1, sel.y * 2 - 1, w * 2 + 2, h * 2 + 2);
+  }
+}
+
+let pushTimer = 0, pushing = false, again = false;
+async function push() {
+  if (pushing) { again = true; return; }
+  pushing = true;
+  try { await api('/api/frame', frame.slice()); } catch (e) { console.error(e); }
+  pushing = false;
+  if (again) { again = false; push(); }
+}
+
+function changed() {
+  render();
+  syncProps();
+  if ($('auto').checked) {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(push, 60);
+  }
+}
+
+function syncList() {
+  const list = $('list');
+  list.innerHTML = '';
+  for (const it of items) {
+    const row = document.createElement('div');
+    row.className = 'item' + (it === sel ? ' sel' : '');
+    const name = document.createElement('span');
+    name.textContent = (it.key ? '◉ ' : '') + it.name;
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.onclick = e => { e.stopPropagation(); removeItem(it); };
+    row.onclick = () => select(it);
+    row.append(name, del);
+    list.append(row);
+  }
+}
+
+function setVal(id, v) { const el = $(id); if (document.activeElement !== el || el.type === 'range') el.value = v; }
+
+function syncProps() {
+  $('props').classList.toggle('off', !sel);
+  if (!sel) return;
+  setVal('x', sel.x); setVal('y', sel.y); setVal('scale', +sel.scale.toFixed(3));
+  const [w, h] = dims(sel);
+  $('size').textContent = `${w}×${h}`;
+  $('mode').value = sel.mode; $('dither').value = sel.dither;
+  $('inv').checked = sel.inv; $('smooth').checked = sel.smooth;
+  setVal('thr', sel.thr); $('thrV').textContent = sel.thr;
+}
+
+function select(it) { sel = it; syncList(); syncProps(); render(); }
+
+function removeItem(it) {
+  items = items.filter(i => i !== it);
+  if (sel === it) sel = items[items.length - 1] || null;
+  syncList(); changed();
+}
+
+async function addFiles(files) {
+  const added = [];
+  for (const f of files) {
+    if (!f.type.startsWith('image/') && !/\.svg$/i.test(f.name)) continue;
+    try { added.push(makeItem(await loadImage(f, f.name), f.name)); }
+    catch (e) { $('hint').textContent = e.message; }
+  }
+  if (!added.length) return;
+  items.push(...added);
+  if (items.length > 1) arrange();
+  sel = added[added.length - 1];
+  syncList(); changed();
+}
+
+function rescale(it, s) {
+  const [ow, oh] = dims(it);
+  const [nw, nh] = natural(it.img);
+  it.scale = Math.max(0.02, Math.min(s, 1600 / nw, 1600 / nh));
+  if (!Number.isInteger(it.scale)) it.smooth = true;
+  const [w, h] = dims(it);
+  it.x = Math.round(it.x + (ow - w) / 2); it.y = Math.round(it.y + (oh - h) / 2);
+  changed();
+}
+
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('drop').onclick = () => $('file').click();
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('dragging'); addFiles([...e.dataTransfer.files]); });
+window.addEventListener('paste', e => {
+  const files = [...e.clipboardData.files];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+
+$('arrange').onclick = () => { arrange(); changed(); };
+$('clear').onclick = () => { items = []; sel = null; syncList(); changed(); };
+$('push').onclick = push;
+$('auto').onchange = () => { if ($('auto').checked) push(); };
+$('invertAll').onchange = changed;
+$('link').onclick = async () => showStatus(await api('/api/link', { enabled: !enabled }));
+
+for (const id of ['x', 'y']) $(id).oninput = e => { if (sel && e.target.value !== '') { sel[id] = Math.round(+e.target.value); changed(); } };
+$('scale').onchange = e => { const s = +e.target.value; if (sel && s > 0) rescale(sel, s); };
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+  if (!sel) return;
+  sel.smooth = /\.svg$/i.test(sel.name);
+  rescale(sel, +b.dataset.s);
+});
+$('fit').onclick = () => { if (!sel) return; sel.scale = fitScale(sel.img); sel.smooth = !Number.isInteger(sel.scale) || /\.svg$/i.test(sel.name); centerItem(sel); changed(); };
+$('center').onclick = () => { if (sel) { centerItem(sel); changed(); } };
+$('mode').onchange = e => { sel.mode = e.target.value; changed(); };
+$('dither').onchange = e => { sel.dither = e.target.value; changed(); };
+$('inv').onchange = e => { sel.inv = e.target.checked; changed(); };
+$('smooth').onchange = e => { sel.smooth = e.target.checked; changed(); };
+$('thr').oninput = e => { sel.thr = +e.target.value; changed(); };
+$('dup').onclick = () => {
+  if (!sel) return;
+  const [w] = dims(sel);
+  const c = { ...sel, id: nextId++, key: null, name: sel.name + ' 2×', scale: sel.scale * 2, x: sel.x + w + 10, cache: null };
+  const [cw, ch] = dims(c);
+  if (c.x + cw > W) {
+    if (sel.x - cw - 10 >= 0) c.x = sel.x - cw - 10;
+    else { sel.x = 8; c.x = sel.x + w + 10; }
+  }
+  c.y = Math.max(0, Math.min(c.y, H - ch));
+  items.push(c); sel = c; syncList(); changed();
+};
+
+$('exportBin').onclick = () => download('ls027_frame.bin', new Blob([frame], { type: 'application/octet-stream' }));
+$('exportPng').onclick = () => {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), img = x.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const v = (frame[i >> 3] >> (i & 7)) & 1 ? 255 : 0;
+    img.data.set([v, v, v, 255], i * 4);
+  }
+  x.putImageData(img, 0, 0);
+  c.toBlob(b => download('ls027_frame.png', b));
+};
+$('exportC').onclick = () => {
+  if (!sel) return;
+  const r = rasterize(sel);
+  const bpl = Math.ceil(r.w / 8), out = new Uint8Array(bpl * r.h);
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++)
+    if (r.bits[y * r.w + x]) out[y * bpl + (x >> 3)] |= 0x80 >> (x & 7);
+  const base = sel.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_]/g, '_');
+  const name = 'icon_' + base;
+  const lines = [];
+  for (let i = 0; i < out.length; i += 16)
+    lines.push('    ' + [...out.slice(i, i + 16)].map(b => '0x' + b.toString(16).padStart(2, '0')).join(', ') + ',');
+  const src = `// ${sel.name} ${r.w}x${r.h}, MSB first, 1 = ink\n// g_lcd.drawBitmap(x, y, ${name}, ${r.w}, ${r.h}, LS027_BLACK);\nstatic const uint8_t ${name}[] = {\n${lines.join('\n')}\n};\n`;
+  download(name + '.h', new Blob([src], { type: 'text/plain' }));
+};
+
+let drag = null;
+function pos(e) {
+  const r = overlay.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+}
+overlay.onpointerdown = e => {
+  const [px, py] = pos(e);
+  const hit = [...items].reverse().find(it => { const [w, h] = dims(it); return px >= it.x && px < it.x + w && py >= it.y && py < it.y + h; });
+  select(hit || null);
+  if (hit) { drag = { dx: px - hit.x, dy: py - hit.y }; overlay.setPointerCapture(e.pointerId); }
+};
+overlay.onpointermove = e => {
+  if (!drag || !sel) return;
+  const [px, py] = pos(e);
+  const nx = Math.round(px - drag.dx), ny = Math.round(py - drag.dy);
+  if (nx !== sel.x || ny !== sel.y) { sel.x = nx; sel.y = ny; changed(); }
+};
+overlay.onpointerup = overlay.onpointercancel = () => drag = null;
+window.addEventListener('keydown', e => {
+  if (!sel || /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const s = e.shiftKey ? 10 : 1;
+  const m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+  if (m) { e.preventDefault(); sel.x += m[0]; sel.y += m[1]; changed(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(sel); }
+});
+
+async function setWatch(path) {
+  $('watchMsg').textContent = '';
+  try { showStatus(await api('/api/watch', { path })); }
+  catch (e) { $('watchMsg').textContent = e.message; }
+}
+$('watch').onclick = () => setWatch($('watchPath').value);
+$('watchPath').onkeydown = e => { if (e.key === 'Enter') setWatch($('watchPath').value); };
+
+let watchChain = Promise.resolve();
+const watchFails = {};
+function syncWatch(w) {
+  watchChain = watchChain.then(() => applyWatch(w)).catch(console.error);
+  return watchChain;
+}
+
+async function applyWatch(w) {
+  const keys = new Set(w.files.map(f => f.key));
+  const before = items.length;
+  items = items.filter(it => !it.key || keys.has(it.key));
+  let dirty = items.length !== before, added = false;
+  for (const f of w.files) {
+    const cur = items.find(it => it.key === f.key);
+    if (cur && cur.ver === f.ver) continue;
+    try {
+      const r = await fetch('/api/watch?key=' + encodeURIComponent(f.key));
+      if (!r.ok) throw new Error(r.status);
+      const img = await loadImage(await r.blob(), f.name);
+      if (cur) { URL.revokeObjectURL(cur.img._url); cur.img = img; cur.ver = f.ver; }
+      else { const it = makeItem(img, f.name, f.key); it.ver = f.ver; items.push(it); sel = it; added = true; }
+      dirty = true;
+    } catch (e) {
+      // 文件可能还在写入，稍后重试几次
+      const n = (watchFails[f.key + f.ver] || 0) + 1;
+      watchFails[f.key + f.ver] = n;
+      if (n < 5) watchRev = -1;
+      else $('watchMsg').textContent = '无法读取 ' + f.name;
+    }
+  }
+  if (added && items.length > 1) arrange();
+  if (sel && !items.includes(sel)) sel = items[items.length - 1] || null;
+  if (dirty) { syncList(); changed(); }
+}
+
+function showStatus(s) {
+  enabled = s.enabled;
+  const st = $('status');
+  st.className = s.connected ? 'ok' : 'bad';
+  st.textContent = s.connected
+    ? `已连接 ${s.port} · 已推 ${s.frames} 帧${s.frames ? ` · ${s.ms}ms` : ''}${s.pending ? ' · 发送中' : ''}`
+    : s.error;
+  $('link').textContent = s.enabled ? '释放串口' : '连接串口';
+  if (s.watch.rev !== watchRev) {
+    watchRev = s.watch.rev;
+    if (document.activeElement !== $('watchPath')) $('watchPath').value = s.watch.path;
+    return syncWatch(s.watch);
+  }
+}
+
+async function poll() {
+  try { await showStatus(await api('/api/status')); }
+  catch (e) { $('status').className = 'bad'; $('status').textContent = '本地服务已断开'; }
+  setTimeout(poll, 400);
+}
+
+function resize() {
+  const m = document.querySelector('main');
+  const k = Math.max(1, Math.min((m.clientWidth - 60) / W, (window.innerHeight - 100) / H, 3));
+  const z = k >= 2 ? Math.floor(k) : k;
+  for (const c of [view, overlay]) { c.style.width = W * z + 'px'; c.style.height = H * z + 'px'; }
+}
+window.addEventListener('resize', resize);
+resize();
+render();
+poll();
+</script>
+</body>
+</html>

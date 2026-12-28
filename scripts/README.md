@@ -79,3 +79,7 @@ done: saved=... miss=... skip=...
 把拉回的 `.rgb565` 一并提交进仓库；用户烧录 LittleFS 后无需再现场烘焙。
 
 更完整的背景与性能说明见：`docs/dev/images.md`。
+
+## LS027 USB 实时预览（`ls027_preview.py`）
+
+当前固件已移除 LS027 的 USB 预览接收端，`scripts/ls027_preview.py` 暂时无法向设备推送画面。
