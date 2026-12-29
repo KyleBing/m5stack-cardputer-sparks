@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="650" viewBox="0 0 800 650" font-family="ui-sans-serif, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<rect x="0" y="0" width="800" height="650" rx="12" fill="#111418" stroke="none" stroke-width="1.5" />
+<text x="24" y="34" fill="#f3f4f6" font-size="20" text-anchor="start" font-weight="700">Radio: Grove front view and 4-pin wiring</text>
+<text x="24" y="58" fill="#fbbf24" font-size="14" text-anchor="start" font-weight="600">Match the names printed on the module. Pin order varies by maker.</text>
+<rect x="40" y="84" width="720" height="270" rx="14" fill="#30353d" stroke="#59616e" stroke-width="1.5" />
+<rect x="40" y="84" width="720" height="200" rx="14" fill="#d6d9de" stroke="none" stroke-width="1.5" />
+<rect x="40" y="250" width="720" height="34" rx="0" fill="#d6d9de" stroke="none" stroke-width="1.5" />
+<text x="60" y="110" fill="#1f2937" font-size="13" text-anchor="start" font-weight="600">◀ Top of device</text>
+<text x="400" y="110" fill="#1f2937" font-size="13" text-anchor="middle" font-weight="600">▲ Screen side</text>
+<text x="740" y="110" fill="#1f2937" font-size="13" text-anchor="end" font-weight="600">Keyboard end ▶</text>
+<rect x="235" y="124" width="120" height="20" rx="3" fill="#fff" stroke="#6b7280" stroke-width="1.5" />
+<rect x="68" y="136" width="454" height="134" rx="6" fill="#fff" stroke="#6b7280" stroke-width="2" />
+<rect x="240" y="136" width="110" height="6" rx="0" fill="#fff" stroke="none" stroke-width="1.5" />
+<rect x="84" y="152" width="92" height="104" rx="6" fill="#000" stroke="#4b5563" stroke-width="1.5" />
+<text x="130" y="184" fill="#fff" font-size="24" text-anchor="middle" font-weight="700">GND</text>
+<text x="130" y="209" fill="#fff" font-size="15" text-anchor="middle" font-weight="700">Ground</text>
+<text x="130" y="232" fill="#fff" font-size="13" text-anchor="middle" font-weight="500">Black</text>
+<rect x="194" y="152" width="92" height="104" rx="6" fill="#ef4444" stroke="none" stroke-width="1.5" />
+<text x="240" y="184" fill="#fff" font-size="24" text-anchor="middle" font-weight="700">5V</text>
+<text x="240" y="209" fill="#fff" font-size="15" text-anchor="middle" font-weight="700">Power</text>
+<text x="240" y="232" fill="#fff" font-size="13" text-anchor="middle" font-weight="500">Red</text>
+<rect x="304" y="152" width="92" height="104" rx="6" fill="#facc15" stroke="none" stroke-width="1.5" />
+<text x="350" y="184" fill="#111418" font-size="24" text-anchor="middle" font-weight="700">G2</text>
+<text x="350" y="209" fill="#111418" font-size="15" text-anchor="middle" font-weight="700">SDA</text>
+<text x="350" y="232" fill="#111418" font-size="13" text-anchor="middle" font-weight="500">Yellow</text>
+<rect x="414" y="152" width="92" height="104" rx="6" fill="#f3f4f6" stroke="#4b5563" stroke-width="1.5" />
+<text x="460" y="184" fill="#111418" font-size="24" text-anchor="middle" font-weight="700">G1</text>
+<text x="460" y="209" fill="#111418" font-size="15" text-anchor="middle" font-weight="700">SCL</text>
+<text x="460" y="232" fill="#111418" font-size="13" text-anchor="middle" font-weight="500">White</text>
+<text x="645" y="160" fill="#c2410c" font-size="16" text-anchor="middle" font-weight="700">PORT.A</text>
+<rect x="590" y="180" width="110" height="36" rx="6" fill="#374151" stroke="none" stroke-width="1.5" />
+<rect x="596" y="186" width="44" height="24" rx="4" fill="#e5e7eb" stroke="none" stroke-width="1.5" />
+<text x="645" y="240" fill="#15803d" font-size="16" text-anchor="middle" font-weight="700">◀ Set to 5VOUT</text>
+<text x="645" y="260" fill="#374151" font-size="13" text-anchor="middle" font-weight="500">Powers the module</text>
+<path d="M130 246V284" stroke="#9ca3af" stroke-width="8"/><path d="M130 246V284" stroke="#000" stroke-width="5"/>
+<path d="M240 246V284" stroke="#111418" stroke-width="10"/><path d="M240 246V284" stroke="#ef4444" stroke-width="6"/>
+<path d="M350 246V284" stroke="#111418" stroke-width="10"/><path d="M350 246V284" stroke="#facc15" stroke-width="6"/>
+<path d="M460 246V284" stroke="#111418" stroke-width="10"/><path d="M460 246V284" stroke="#f3f4f6" stroke-width="6"/>
+<path d="M130 284V440" stroke="#0b0d10" stroke-width="12"/><path d="M130 284V440" stroke="#9ca3af" stroke-width="8"/><path d="M130 284V440" stroke="#000" stroke-width="5"/>
+<path d="M240 284V440" stroke="#0b0d10" stroke-width="12"/><path d="M240 284V440" stroke="#111418" stroke-width="10"/><path d="M240 284V440" stroke="#ef4444" stroke-width="6"/>
+<path d="M350 284V440" stroke="#0b0d10" stroke-width="12"/><path d="M350 284V440" stroke="#111418" stroke-width="10"/><path d="M350 284V440" stroke="#facc15" stroke-width="6"/>
+<path d="M460 284V440" stroke="#0b0d10" stroke-width="12"/><path d="M460 284V440" stroke="#111418" stroke-width="10"/><path d="M460 284V440" stroke="#f3f4f6" stroke-width="6"/>
+<text x="645" y="324" fill="#d1d5db" font-size="13" text-anchor="middle" font-weight="600">▼ Back side</text>
+<text x="560" y="400" fill="#9ca3af" font-size="14" text-anchor="middle" font-weight="600">Grove-to-Dupont cable</text>
+<rect x="58" y="430" width="684" height="170" rx="10" fill="#14305a" stroke="#2f5c9a" stroke-width="1.5" />
+<rect x="84" y="446" width="92" height="80" rx="5" fill="#0c1626" stroke="#9ca3af" stroke-width="2" />
+<text x="130" y="494" fill="#9ca3af" font-size="22" text-anchor="middle" font-weight="700">GND</text>
+<text x="130" y="508" fill="#cbd5e1" font-size="13" text-anchor="middle" font-weight="600"></text>
+<rect x="194" y="446" width="92" height="80" rx="5" fill="#0c1626" stroke="#ef4444" stroke-width="2" />
+<text x="240" y="482" fill="#ef4444" font-size="22" text-anchor="middle" font-weight="700">VCC</text>
+<text x="240" y="508" fill="#cbd5e1" font-size="13" text-anchor="middle" font-weight="600">or VDD</text>
+<rect x="304" y="446" width="92" height="80" rx="5" fill="#0c1626" stroke="#facc15" stroke-width="2" />
+<text x="350" y="494" fill="#facc15" font-size="22" text-anchor="middle" font-weight="700">SDA</text>
+<text x="350" y="508" fill="#cbd5e1" font-size="13" text-anchor="middle" font-weight="600"></text>
+<rect x="414" y="446" width="92" height="80" rx="5" fill="#0c1626" stroke="#f3f4f6" stroke-width="2" />
+<text x="460" y="494" fill="#f3f4f6" font-size="22" text-anchor="middle" font-weight="700">SCL</text>
+<text x="460" y="508" fill="#cbd5e1" font-size="13" text-anchor="middle" font-weight="600"></text>
+<text x="76" y="566" fill="#f3f4f6" font-size="18" text-anchor="start" font-weight="700">TEA5767 / RDA5807M</text>
+<text x="76" y="586" fill="#9fb3d1" font-size="12" text-anchor="start" font-weight="500">I2C 0x60 / 0x10, 0x11</text>
+<circle cx="640" cy="500" r="36" fill="#111418" stroke="#cbd5e1" stroke-width="4"/><circle cx="640" cy="500" r="14" fill="#000" stroke="#6b7280" stroke-width="2"/>
+<text x="640" y="566" fill="#f3f4f6" font-size="16" text-anchor="middle" font-weight="700">3.5mm jack</text>
+<text x="640" y="586" fill="#9fb3d1" font-size="12" text-anchor="middle" font-weight="500">Audio comes out here</text>
+<text x="400" y="628" fill="#d1d5db" font-size="14" text-anchor="middle" font-weight="600">Module layout is illustrative. Follow your module's silkscreen.</text>
+</svg>

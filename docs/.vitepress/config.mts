@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
@@ -57,6 +57,18 @@ function loadArchiveSidebars(): { root?: SidebarGroup[]; en?: SidebarGroup[] | n
 }
 const ARCHIVE_SIDEBARS = loadArchiveSidebars()
 const HAS_EN_DOCS = existsSync(resolve(vpDir, '../en/index.md'))
+// 归档版本沿用当前 config，旧版没有第三方硬件分类
+const HAS_HARDWARE_DOCS = existsSync(resolve(vpDir, '../hardware/index.md'))
+const hardwareNav = (text: string, link: string) =>
+  HAS_HARDWARE_DOCS ? [{ text, link, activeMatch: `^${link}` }] : []
+
+// 移入 hardware/ 前的旧地址，构建时生成跳转页
+const MOVED_PAGES: Record<string, string> = {
+  'apps/radio': 'hardware/radio',
+  'apps/cc1101': 'hardware/cc1101',
+  'apps/ls027': 'hardware/ls027',
+  'dev/ls027-memory-lcd': 'hardware/ls027-memory-lcd',
+}
 
 const sharedTheme = {
   logo: '/assets/logo_60.png',
@@ -94,6 +106,23 @@ export default defineConfig({
     preview: { port: 3123 },
   },
 
+  buildEnd({ outDir }) {
+    for (const prefix of ['', 'en/']) {
+      for (const [from, to] of Object.entries(MOVED_PAGES)) {
+        const file = resolve(outDir, `${prefix}${from}.html`)
+        if (existsSync(file) || !existsSync(resolve(outDir, `${prefix}${to}.html`))) continue
+        const url = `${base}${prefix}${to}`
+        writeFileSync(
+          file,
+          `<!DOCTYPE html><meta charset="utf-8"><link rel="canonical" href="${url}">` +
+            `<script>location.replace('${url}' + location.hash)</script>` +
+            `<noscript><meta http-equiv="refresh" content="0; url=${url}"></noscript>` +
+            `<a href="${url}">${url}</a>\n`,
+        )
+      }
+    }
+  },
+
   head: [
     ['link', { rel: 'icon', href: `${base}assets/logo_60.png` }],
   ],
@@ -124,6 +153,7 @@ export default defineConfig({
         nav: [
           { text: '首页', link: '/' },
           { text: '功能目录', link: '/apps/' },
+          ...hardwareNav('第三方硬件', '/hardware/'),
           { text: '截图', link: '/apps/shots' },
           { text: '快捷键', link: '/guide/shortcuts' },
           {
@@ -189,11 +219,8 @@ export default defineConfig({
                 link: '/apps/ex-i2c',
                 collapsed: false,
                 items: [
-                  { text: 'Radio 收音机', link: '/apps/radio' },
                   { text: 'NFC', link: '/apps/nfc' },
                   { text: 'GPS', link: '/apps/gps' },
-                  { text: 'CC1101', link: '/apps/cc1101' },
-                  { text: 'LS027', link: '/apps/ls027' },
                 ],
               },
               {
@@ -235,11 +262,20 @@ export default defineConfig({
             ],
           },
           {
+            text: '第三方硬件',
+            items: [
+              { text: '总览', link: '/hardware/' },
+              { text: 'Radio 收音机', link: '/hardware/radio' },
+              { text: 'CC1101 数传', link: '/hardware/cc1101' },
+              { text: 'LS027', link: '/hardware/ls027' },
+              { text: 'LS027 硬件说明', link: '/hardware/ls027-memory-lcd' },
+            ],
+          },
+          {
             text: '开发',
             items: [
               { text: '图片处理与烘焙', link: '/dev/images' },
               { text: '内存说明', link: '/dev/memory' },
-              { text: 'LS027 Memory LCD', link: '/dev/ls027-memory-lcd' },
             ],
           },
         ],
@@ -274,6 +310,7 @@ export default defineConfig({
         nav: [
           { text: 'Home', link: '/en/' },
           { text: 'Apps', link: '/en/apps/' },
+          ...hardwareNav('Hardware', '/en/hardware/'),
           { text: 'Screenshots', link: '/en/apps/shots' },
           { text: 'Shortcuts', link: '/en/guide/shortcuts' },
           {
@@ -339,11 +376,8 @@ export default defineConfig({
                 link: '/en/apps/ex-i2c',
                 collapsed: false,
                 items: [
-                  { text: 'Radio', link: '/en/apps/radio' },
                   { text: 'NFC', link: '/en/apps/nfc' },
                   { text: 'GPS', link: '/en/apps/gps' },
-                  { text: 'CC1101', link: '/en/apps/cc1101' },
-                  { text: 'LS027', link: '/en/apps/ls027' },
                 ],
               },
               {
@@ -385,11 +419,20 @@ export default defineConfig({
             ],
           },
           {
+            text: 'Third-party Hardware',
+            items: [
+              { text: 'Overview', link: '/en/hardware/' },
+              { text: 'Radio', link: '/en/hardware/radio' },
+              { text: 'CC1101', link: '/en/hardware/cc1101' },
+              { text: 'LS027', link: '/en/hardware/ls027' },
+              { text: 'LS027 Hardware', link: '/en/hardware/ls027-memory-lcd' },
+            ],
+          },
+          {
             text: 'Development',
             items: [
               { text: 'Images & RGB565 Bake', link: '/en/dev/images' },
               { text: 'Memory Notes', link: '/en/dev/memory' },
-              { text: 'LS027 Memory LCD', link: '/en/dev/ls027-memory-lcd' },
             ],
           },
         ],

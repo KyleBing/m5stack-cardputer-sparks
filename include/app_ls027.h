@@ -16,5 +16,7 @@ bool isLs027HelpVisible();
 bool handleLs027Back();
 // 截图功能名：wire / help / fonts / px-stopwatch / px-timer / px-clock / test
 void getLs027ShotFeature(char* out, size_t out_len);
+// 无按键 10s 后机身自带屏息屏
+bool isLs027DisplayBlanked();
 // 秒表快刷中：主循环不要再 delay，尽量抬高毫秒刷新
 bool isLs027StopwatchActive();

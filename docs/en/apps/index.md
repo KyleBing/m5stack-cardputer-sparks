@@ -79,8 +79,7 @@ More detail: [Getting Started · Main Menu](/en/guide/getting-started#main-menu)
 
 | Key | App | Description |
 |-----|-----|-------------|
-| `e` | [Grove](./ex-i2c) | [Radio](./radio), [NFC](./nfc), [GPS](./gps), [CC1101](./cc1101), ExI2 scan |
-| `d` | [LS027](./ls027) | External 2.7" memory LCD: test patterns, fonts, dot-matrix clock, stopwatch, countdown |
+| `e` | [Grove](./ex-i2c) | [NFC](./nfc), [GPS](./gps), ExI2 scan; Radio and CC1101 are listed under Third-party Hardware |
 | `g` | [Mini Games](./mini-games) | [Coin](./coin-toss), [pendulum](./double-pendulum), [wheel](./prize-wheel), [Dice](./dice), [Newton cradle](./newton-cradle), [Neon FX](./neon-fx), [curves](./curves), [Minesweeper](./minesweeper), [Snake](./snake), [Conway Life](./conway-life), [MATRIX](./matrix), [WAVE](./wave), [PCLOCK](./particle-clock), [LISSA](./lissa) |
 | `h` | [Hardware Test](./hardware-test) | [Display](./display), [IMU](./imu), [Font](./font), [Icons](./icons), [LED](./rgb-led), [BLE](./ble), [I2C](./i2c), page-2 [Mic](./mic) |
 
@@ -91,3 +90,14 @@ More detail: [Getting Started · Main Menu](/en/guide/getting-started#main-menu)
 ![gps-live](/shots/app_exi2c_gps_live.png)
 
 </div>
+
+## Third-party Hardware
+
+Buying, wiring, and using add-on modules. See the [overview](/en/hardware/).
+
+| Key | App | Description |
+|-----|-----|-------------|
+| `e` → `r` | [Radio](/en/hardware/radio) | Grove FM radio (TEA5767 / RDA5807M) |
+| `e` → `c` | [CC1101](/en/hardware/cc1101) | 433 MHz SPI radio on EXT14 |
+| `d` | [LS027](../hardware/ls027) | External 2.7" memory LCD: test patterns, fonts, dot-matrix clock, stopwatch, countdown |
+| — | [LS027 hardware](/en/hardware/ls027-memory-lcd) | FPC adapters, forward / reversed wiring, custom PCB |

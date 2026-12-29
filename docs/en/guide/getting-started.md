@@ -25,7 +25,7 @@ Sparks is a multi-app firmware for the [M5Stack Cardputer](https://docs.m5stack.
 | `i` | Inf | [Info](/en/apps/info) | `p` | Bat | [Battery](/en/apps/battery) | `c` | Cur | [Cursor](/en/apps/cursor) |
 | `a` | Cal | [Calendar](/en/apps/calendar) | `v` | Ver | [Version](/en/apps/version) | `j` | Mor | [Morse](/en/apps/morse) |
 | `x` | IR | [Infrared](/en/apps/infrared) | `k` | KB | [Keyboard](/en/apps/hid-keyboard) | `e` | Grove | [Grove](/en/apps/ex-i2c) |
-| `g` | Game | [Mini Games](/en/apps/mini-games) | `h` | Test | [Hardware Test](/en/apps/hardware-test) | `d` | LS27 | [LS027](/en/apps/ls027) |
+| `g` | Game | [Mini Games](/en/apps/mini-games) | `h` | Test | [Hardware Test](/en/apps/hardware-test) | `d` | LS27 | [LS027](/en/hardware/ls027) |
 
 The menu paginates with the keyboard arrow keys; no **Fn** needed.
 
@@ -33,4 +33,4 @@ The menu paginates with the keyboard arrow keys; no **Fn** needed.
 
 - [App Catalog](/en/apps/) — browse all apps by category  
 - [Global Shortcuts](/en/guide/shortcuts) — back to menu, Help, screenshots, paging, and more  
-- [LS027 Memory LCD](/en/dev/ls027-memory-lcd) — adapter wiring and custom-PCB hookup for the 2.7" mono panel; light it from [LS027](/en/apps/ls027)
+- [Third-party Hardware](/en/hardware/) — buying, wiring, and using the FM radio, CC1101, and LS027 memory LCD

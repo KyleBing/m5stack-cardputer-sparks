@@ -5,6 +5,7 @@
 #include "app_cursor.h"
 #include "app_hid_keyboard.h"
 #include "app_ir.h"
+#include "app_ls027.h"
 #include "app_mijia.h"
 #include "app_mijia_ui.h"
 #include "app_radio.h"
@@ -300,7 +301,8 @@ bool isAppHeaderStatusRefreshEnabled() {
     }
     // 同 app 内临时全屏（Help 外遥控 / 快捷键编辑 / Config UI / 灭屏等）
     if (hidKeyboardSuppressesHeader() || mijiaAppSuppressesHeader() || webAppSuppressesHeader() ||
-        irAppSuppressesHeader() || isCursorDisplayBlanked() || isRadioDisplayBlanked()) {
+        irAppSuppressesHeader() || isCursorDisplayBlanked() || isRadioDisplayBlanked() ||
+        isLs027DisplayBlanked()) {
         return false;
     }
     return true;

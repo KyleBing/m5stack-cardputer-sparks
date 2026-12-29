@@ -79,8 +79,7 @@
 
 | 键 | App | 说明 |
 |----|-----|------|
-| `e` | [Grove](./ex-i2c) | [Radio](./radio)、[NFC](./nfc)、[GPS](./gps)、[CC1101](./cc1101)、ExI2 扫描 |
-| `d` | [LS027](./ls027) | 外接 2.7" Memory LCD：测试图、字体、点阵时钟、秒表、倒计时 |
+| `e` | [Grove](./ex-i2c) | [NFC](./nfc)、[GPS](./gps)、ExI2 扫描；Radio 与 CC1101 见下方第三方硬件 |
 | `g` | [Mini Games](./mini-games) | [硬币](./coin-toss)、[双摆](./double-pendulum)、[抽奖轮](./prize-wheel)、[Dice](./dice)、[牛顿摆](./newton-cradle)、[Neon FX](./neon-fx)、[曲线](./curves)、[扫雷](./minesweeper)、[贪吃蛇](./snake)、[生命游戏](./conway-life)、[代码雨](./matrix)、[丝波](./wave)、[粒子时钟](./particle-clock)、[利萨茹](./lissa) |
 | `h` | [Hardware Test](./hardware-test) | [Display](./display)、[IMU](./imu)、[Font](./font)、[Icons](./icons)、[LED](./rgb-led)、[BLE](./ble)、[I2C](./i2c)、第 2 页 [Mic](./mic) |
 
@@ -91,3 +90,14 @@
 ![gps-live](/shots/app_exi2c_gps_live.png)
 
 </div>
+
+## 第三方硬件
+
+外接模块的选购、接线与使用，详见 [第三方硬件总览](/hardware/)。
+
+| 键 | App | 说明 |
+|----|-----|------|
+| `e` → `r` | [Radio](/hardware/radio) | Grove FM 收音机（TEA5767 / RDA5807M） |
+| `e` → `c` | [CC1101](/hardware/cc1101) | EXT14 上的 433 MHz SPI 数传模块 |
+| `d` | [LS027](../hardware/ls027) | 外接 2.7" Memory LCD：测试图、字体、点阵时钟、秒表、倒计时 |
+| — | [LS027 硬件说明](/hardware/ls027-memory-lcd) | FPC 转接板、正序 / 反序接线、自绘 PCB |

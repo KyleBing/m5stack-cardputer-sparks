@@ -2,9 +2,9 @@
 
 主菜单按键：`e`
 
-外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS），以及背面 EXT14 的 **SPI**（CC1101）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。外接 [LS027](./ls027) Memory LCD 从主菜单 `d` 进入，与 CC1101 共用同一组 SPI。
+外接模块集合：左侧 Grove 的 **I2C**（收音机、NFC、总线扫描）、**UART**（GPS；亦支持 Adv 上 Cap LoRa-1262 GNSS），以及背面 EXT14 的 **SPI**（CC1101）。选择页每页最多 8 项；数字键按当前页从 `1` 编号，字母快捷键**不依赖当前页**即可直达。子应用中 `ESC` / `GO` 回到本集合；在选择页再按一次返回主菜单。外接 [LS027](../hardware/ls027) Memory LCD 从主菜单 `d` 进入，与 CC1101 共用同一组 SPI。
 
-本页说明固件里**已经落地的芯片接线、功能，以及源码 API**。收音机见 [Radio](./radio)；NFC 见 [NFC](./nfc)；GPS 见 [GPS](./gps)；CC1101 见 [CC1101](./cc1101)；总线扫描见 [I2C 扫描](./i2c)。
+收音机、CC1101、LS027 的芯片说明、接线和驱动 API 集中在 [第三方硬件](/hardware/)。本页子应用：[Radio](../hardware/radio)、[NFC](./nfc)、[GPS](./gps)、[CC1101](../hardware/cc1101)、[I2C 扫描](./i2c)。
 
 ## 截图
 
@@ -20,11 +20,11 @@
 
 | 按键 | 子应用 | 总线 | 芯片 | 功能 |
 |------|--------|------|------|------|
-| `1` / `r` | [RADIO](./radio) | Grove I2C | TEA5767 / RDA5807M | FM 收音、搜台、电台列表；RDA 另有音量 / RDS |
+| `1` / `r` | [RADIO](../hardware/radio) | Grove I2C | TEA5767 / RDA5807M | FM 收音、搜台、电台列表；RDA 另有音量 / RDS |
 | `2` / `e` | [EXI2](./i2c) | Grove I2C | 扫描到的任意地址 | 列地址、猜测芯片名与用途 |
 | `3` / `n` | [NFC](./nfc) | Grove I2C | ST25R3916（Unit NFC） | 读 / 写 13.56 MHz、NDEF / 历史卡模拟、历史 |
 | `4` / `g` | [GPS](./gps) | Grove UART 或 Cap UART | AT6668（Unit / Cap LoRa GNSS） | Live / 速度 / 星图 / 录制；自动探测源 |
-| `5` / `c` | [CC1101](./cc1101) | EXT14 SPI | CC1101 433 MHz 8 针模块 | 探测、监听、短包收发；无模块显示接线 |
+| `5` / `c` | [CC1101](../hardware/cc1101) | EXT14 SPI | CC1101 433 MHz 8 针模块 | 探测、监听、短包收发；无模块显示接线 |
 
 ## 快捷键
 
@@ -53,93 +53,13 @@ Cardputer-ADV 对外有两路常用外设口。Grove 集合把它们放在同一
 | 3 | **G2** | **SDA** |
 | 4 | **G1** | **SCL** |
 
-收音机模块按丝印 **SDA / SCL / VCC / GND** 对到上表，不要按模块从左到右硬数。音频走**模块 3.5 mm 耳机孔**，不走机身喇叭。
-
-备用：Grove 上探测不到 FM 芯片时，Radio 会再试 `M5Cardputer.In_I2C`（EXT 排针 **G8=SDA / G9=SCL**）。
-
-### 背面 EXT14（CC1101 SPI）
-
-与 microSD **共用 SPI**，片选独立。固件用 FSPI，`SPISettings(2 MHz, MSBFIRST, SPI_MODE0)`。
-
-模块排针按丝印 **1–8**；后 14 口针号按官方 Cap-Bus。完整购买说明与接线图见 [CC1101](./cc1101)。
-
-<figure class="wire-fig">
-  <img src="/diagrams/cc1101-map.svg" alt="CC1101 模块脚到后 14 口对照">
-  <figcaption>CC1101：模块脚对后 14 口。VCC 必须经降压得到 3.3 V。</figcaption>
-</figure>
-
-
-| 模块脚 | 模块名 | 后 14 口 | GPIO | 作用 |
-|--------|--------|----------|------|------|
-| **1** | GND | **#4** | GND | 地 |
-| **2** | VCC | **3.3 V** | — | 须外接降压模块；后 14 口 / Grove 都无 3.3 V，**禁止接 5V** |
-| **3** | GDO0 | **#14** | **G15** | RX/TX 完成中断 |
-| **4** | CSN | **#12** | **G13** | 片选 |
-| **5** | SCK | **#7** | **G40** | SPI 时钟 |
-| **6** | MOSI | **#9** | **G14** | 主机输出 |
-| **7** | MISO | **#11** | **G39** | 主机输入 |
-| **8** | GDO2 | **#13** | **G5** | 可选（固件已接） |
-
-EXT14 上的 `5VIN`（#2）/ `5VOUT`（#6）是 5 V，不能给 CC1101 当 VCC。
-
-同一组 SPI 也可接 Sharp **LS027B7DH01A** 2.7" Memory LCD（5 V 供电、3.3 V 逻辑）。主菜单 `d` 进入 [LS027](./ls027) 点亮；转接板接线与自绘 PCB 见 [LS027 Memory LCD](/dev/ls027-memory-lcd)。G5 同时是 CC1101 可选 GDO2，不要两块外设一起占这根线。
+收音机接线见 [Radio](../hardware/radio)。背面 EXT14 上的 SPI 外设见 [CC1101](../hardware/cc1101) 和 [LS027](../hardware/ls027)。
 
 ---
 
-## 已接入的芯片
+## I2C 扫描地址表（仅猜测）
 
-### TEA5767（FM）
-
-| 项 | 值 |
-|----|----|
-| 总线 | I2C，地址 **`0x60`** |
-| 口 | 优先 Grove G2/G1，其次 In_I2C G8/G9 |
-| 频率单位 | 0.01 MHz（`9850` = 98.50 MHz） |
-| 频段 | 欧带 87.50–108.00 MHz；日带 76.00–91.00 MHz |
-| 步进 | 0.10 MHz |
-| 音量 | 芯片无音量寄存器，用耳机旋钮 |
-| 探测 | `scanID(0x60)`；写 5 字节寄存器组 |
-| 源码 | `include/tea5767.h`、`src/tea5767.cpp` |
-
-功能：调谐、静音、强制单声道、软静音、弱台削高音（HCC）、立体声噪声抑制（SNC）、去加重 50/75 µs、本振高/低边注入（HLSI）、硬件搜台（SM/SUD/SSL）、左右声道静音、standby。电平 ADC 只在写寄存器后更新，界面会周期性 `kickAdc()`。
-
-### RDA5807M（FM + RDS）
-
-| 项 | 值 |
-|----|----|
-| 总线 | I2C；顺序地址 **`0x10`**，随机地址 **`0x11`** |
-| 口 | 同 TEA5767 |
-| 频率单位 | 0.01 MHz |
-| 频段 | 87–108 / 76–91 / 76–108 / 65–76 / 50–76 MHz |
-| 步进 | 25 / 50 / 100 / 200 kHz |
-| 音量 | 芯片 0–15 |
-| 探测 | 读寄存器 `0x00`，芯片 ID 高字节为 `0x58` |
-| 源码 | `include/rda5807m.h`、`src/rda5807m.cpp` |
-
-功能：调谐 / 硬件搜台、静音、高阻输出、低音增强、软静音、弱立体声混单声道、AFC、RDS/RBDS（站名 PS、电台文本 RT、时钟 CT、备选频率 AF）、可选 I2S。I2C 扫描写探测可能误开射频，扫完会 `silence()`：写 `0x02 = 0`（ENABLE=0、音频高阻）。
-
-`FmTuner::begin()` **先探 RDA，再探 TEA**。两颗同时在线时走 RDA。
-
-### CC1101（433 MHz Sub-GHz）
-
-Grove 选择页 `5` / `c`。须另购 **CC1101 433M SPI 8 针数传模块**（带天线）。无芯片时显示接线页。勿与 Cap LoRa GNSS 同时占用 **G13 / G15**。操作见 [CC1101](./cc1101)。
-
-| 项 | 值 |
-|----|----|
-| 总线 | SPI（非 I2C），库 [RadioLib](https://github.com/jgromes/RadioLib) |
-| 口 | EXT14，见上表 |
-| 默认频率 | 433.92 MHz |
-| 可调范围 | 387.00–464.00 MHz，步进 0.25 MHz |
-| 空中速率 | 1.2 / 2.4 / 4.8 / 9.6 / 19.2 kbps |
-| 功率 | −30…10 dBm 档位 |
-| 包长 | 1–32 字节 |
-| 源码 | `include/app_cc1101.h`、`src/app_cc1101.cpp` |
-
-功能：探测芯片版本、连续监听、发 `CP-<序号>` 或自拟短文本、收包日志（RSSI / LQI）、配置频率 / 功率 / 速率 / 白化。无芯片显示 `NOT FOUND` 与模块脚号↔后 14 口针号。离开 App 时 `sleep()`。
-
-### I2C 扫描地址表（仅猜测）
-
-扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是上列 FM、NFC、GPS、CC1101，以及主菜单 [LS027](./ls027)。
+扫描地址 **8–119**（`0x08`–`0x77`）。绿点=表内已知映射，灰点=未知（显示 `--` / `unknown`）。ExI2 表是常见 Grove / Unit **猜测**，不是驱动清单。固件真正驱动的外接芯片主要是 FM、NFC、GPS、CC1101，以及主菜单 [LS027](../hardware/ls027)。
 
 | 地址 | 猜测芯片 | 用途 |
 |------|----------|------|
@@ -189,20 +109,6 @@ bool isExI2cCc1101Active();
 
 `handleExI2cBack()` 在 `main.cpp` 里先于回主菜单调用。离开集合时会停 Radio / 静音总线上的 FM / 停 CC1101 / 停 NFC / 停 GPS。
 
-### `app_radio`
-
-```cpp
-void enterRadioApp();
-void leaveRadioApp();
-void silenceFmRadioOnBus(m5::I2C_Class& bus); // 扫描写探测后 mute + standby
-void updateRadioApp();
-void handleRadioApp(const Keyboard_Class::KeysState& status);
-bool closeRadioHelp();
-bool closeRadioStations();
-bool closeRadioSeek();
-bool isRadioHelpVisible();
-```
-
 ### `app_i2c_scan`
 
 ```cpp
@@ -215,157 +121,6 @@ void resetI2cScanHelp();
 ```
 
 Grove 集合传入 `M5Cardputer.Ex_I2C, "ExI2", false`。Hardware Test 的 InI2 / ExI2 共用同一套函数。`drawI2cScanApp` 内部 `bus.scanID(found)`，随后 `silenceFmRadioOnBus(bus)`。
-
-### `app_cc1101`
-
-```cpp
-void enterCc1101App();
-void leaveCc1101App();
-void updateCc1101App();
-void handleCc1101App(const Keyboard_Class::KeysState& status);
-bool closeCc1101Help();
-bool isCc1101HelpVisible();
-bool handleCc1101Back();         // Send / Log / Config / 接线回主界面
-```
-
-| 按键 | 作用 |
-|------|------|
-| `r` | 重新探测 |
-| `t` | 发送 `CP-<序号>` |
-| `l` | 连续监听开 / 关 |
-| `s` / `o` / `c` / `w` | 发文本 / 日志 / 配置 / 接线 |
-| 方向键 | Live 改频率；Config 选行 / 改值 |
-| `h` | Help |
-
----
-
-## 驱动 API
-
-Radio App 经 `FmTuner` 门面调用两颗 FM 芯片；芯片专属能力仍从 `tea()` / `rda()` 取出。频率一律 **0.01 MHz**。
-
-### `FmTuner`（`include/fm_tuner.h`）
-
-```cpp
-bool begin(m5::I2C_Class& bus);          // RDA → TEA
-void detach();
-static void silenceIfPresent(m5::I2C_Class& bus);
-
-Chip chip() const;                       // None / Tea5767 / Rda5807m
-bool isRda() const;
-const char* chipName() const;
-
-uint16_t freqMin() const;
-uint16_t freqMax() const;
-uint16_t freqStep() const;
-void setFrequency(uint16_t freq_centi, bool wait_settle = true);
-bool readStatus(Status& out);            // RSSI 统一到 0–15
-void refreshSignal();                    // TEA：kickAdc
-
-void setMute(bool on);
-void setMono(bool on);
-void setStandby(bool on);
-void startSearch(bool up);
-void abortSearch();
-
-Tea5767& tea();
-Rda5807m& rda();
-```
-
-`Status`：`freq_centi`、`rssi`（0–15）、`raw_rssi`、`quality`、`stereo`、`ready`、`band_limit`、`valid_station`、`rds_ready` / `rds_synced`。
-
-TEA 专属 setter（RDA 模式下不写寄存器）：`setJapanBand`、`setDeemphasis75`、`setHighSideInjection`、`setSoftMute`、`setHighCut`、`setStereoNoiseCancel`、`setSeekStop`、`setChannelMute`。
-
-### `Tea5767`
-
-```cpp
-bool begin(m5::I2C_Class& bus);
-bool probe() const;
-bool silence(m5::I2C_Class& bus);
-
-void setFrequency(uint16_t freq_centi, bool wait_settle = true);
-uint16_t getFrequency();
-bool readStatus(Status& out);
-void kickAdc();
-void startSearch(bool up);
-void abortSearch();
-
-void setMute(bool on);
-void setMono(bool on);
-void setSoftMute(bool on);
-void setHighCut(bool on);
-void setStereoNoiseCancel(bool on);
-void setJapanBand(bool on);
-void setDeemphasis75(bool on);
-void setHighSideInjection(bool on);
-void setSeekStop(SeekStop level);     // Low / Mid / High
-void setChannelMute(ChannelMute ch);  // Off / Left / Right
-void setStandby(bool on);
-void setPort1(bool high);
-void setPort2(bool high);
-```
-
-### `Rda5807m`
-
-```cpp
-bool begin(m5::I2C_Class& bus, bool reset = true);
-bool probe(uint16_t* chip_id = nullptr);
-bool initialize();
-bool softReset();
-bool silence(m5::I2C_Class& bus);
-bool setStandby(bool standby);
-
-bool setBand(Band band);
-bool setSpacing(Spacing spacing);
-bool setFrequency(uint16_t freq_centi, bool wait = true, uint32_t timeout_ms = 500);
-bool startTune(uint16_t freq_centi);
-bool pollTune(Status* status = nullptr);
-bool startSeek(bool up);
-bool abortSeek();
-bool waitSeek(uint32_t timeout_ms = 5000, Status* status = nullptr);
-
-bool setMute(bool mute);
-bool setMono(bool mono);
-bool setHighZ(bool high_z);
-bool setVolume(uint8_t volume);          // 0–15
-bool setBass(bool enabled);
-bool setDeemphasis50(bool use_50us);
-bool setSoftMute(bool enabled);
-bool setSoftBlend(bool enabled);
-bool setAfc(bool enabled);
-bool setSeekThreshold(uint8_t threshold);
-bool setSeekWrap(bool wrap);
-bool setRds(bool enabled);
-bool setRbds(bool enabled);
-bool pollRds(RdsGroup* group = nullptr);
-
-const char* programService() const;      // PS
-const char* radioText() const;           // RT
-uint16_t programId() const;              // PI
-```
-
-诊断：`readRegister` / `writeRegister` 仅公开寄存器，写限制在 `0x02`–`0x08`。
-
-### RadioLib `CC1101`
-
-固件用法（不是完整 RadioLib 列表）：
-
-```cpp
-g_radio.begin(freq_mhz, br, freqDev, rxBw, pwr, 32);
-g_radio.setFrequency(freq_mhz);
-g_radio.setBitRate(br);
-g_radio.setOutputPower(pwr);
-g_radio.setEncoding(whitening);
-g_radio.transmit(data, len);
-g_radio.startReceive();
-g_radio.available();
-g_radio.getPacketLength();
-g_radio.readData(buf, len);
-g_radio.getRSSI();
-g_radio.getLQI();
-g_radio.getChipVersion();
-g_radio.standby();
-g_radio.sleep();
-```
 
 ### `m5::I2C_Class`（总线）
 
@@ -386,9 +141,9 @@ g_radio.sleep();
 ## 使用说明
 
 1. 主菜单按 `e` 打开 Grove。暖绿卡片：`1` RADIO、`2` EXI2、`3` NFC、`4` GPS、`5` CC1101。
-2. **收音机**：4 pin 成品板插左侧 Grove（G2=SDA、G1=SCL），耳机插模块孔。无芯片显示 `NO MOD`。操作见 [Radio](./radio)。
+2. **收音机**：4 pin 成品板插左侧 Grove（G2=SDA、G1=SCL），耳机插模块孔。无芯片显示 `NO MOD`。操作见 [Radio](../hardware/radio)。
 3. **扫描**：插上外设后进 EXI2，或 Hardware Test `8`。`r` 再扫。扫 FM 地址可能短暂出声，扫完会 mute + standby。
 4. **NFC**：Unit NFC（ST25R3916）插左侧 Grove。见 [NFC](./nfc)。
 5. **GPS**：Grove AT6668 Unit，或 Adv + Cap LoRa-1262 GNSS；进入时自动探测。见 [GPS](./gps)。
-6. **CC1101**：另购 433 MHz SPI 8 针模块，按模块脚 1–8 接到后 14 口对应针号；VCC 必须 3.3 V。无模块时先看接线页。见 [CC1101](./cc1101)。
+6. **CC1101**：另购 433 MHz SPI 8 针模块，按模块脚 1–8 接到后 14 口对应针号；VCC 必须 3.3 V。无模块时先看接线页。见 [CC1101](../hardware/cc1101)。
 7. 退出子应用或整个集合时，FM / NFC / GPS / CC1101 会停总线或关串口，避免占口。LS027 见主菜单 `d`。

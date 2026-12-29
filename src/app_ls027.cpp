@@ -29,7 +29,8 @@ static constexpr uint16_t LS027_H = 240;
 static constexpr uint32_t LS027_SPI_HZ = 2000000;
 static constexpr uint32_t LS027_VCOM_MS = 500;
 static constexpr uint32_t LS027_CLOCK_MS = 200;
-static constexpr int LS027_HELP_LINES = 24;
+static constexpr uint32_t LS027_BLANK_IDLE_MS = 10000; // 无按键后关闭自带屏
+static constexpr int LS027_HELP_LINES = 25;
 static constexpr int LS027_PX_GAP = 1; // 点阵字相邻点之间留 1px
 static constexpr int LS027_CLOCK_DOT_MIN = 1;
 static constexpr int LS027_CLOCK_DOT_MAX = 7; // 再大 HH:MM:SS 会超出屏宽
@@ -101,6 +102,9 @@ static bool g_ok = false;
 static bool g_app_open = false;
 static bool g_disp_on = false;
 static bool g_help_visible = false;
+static bool g_display_blanked = false;
+static uint8_t g_saved_brightness = 30;
+static uint32_t g_last_input_ms = 0;
 static int g_help_page = 0;
 static Ls027View g_view = Ls027View::Live;
 static Ls027Pattern g_pattern = Ls027Pattern::Fonts;
@@ -982,6 +986,7 @@ static void fillHelpLines(AppHelpLine* lines) {
     lines[n++] = appHelpKey('c', "clear to white");
     lines[n++] = appHelpKey('i', "invert framebuffer");
     lines[n++] = appHelpKey('o', "DISP on / off");
+    lines[n++] = appHelpText("Idle 10s: LCD off; any key wakes");
     lines[n++] = appHelpText("SPI 2 MHz, LSB first, Mode 0");
     lines[n++] = appHelpText("No backlight; use ambient light");
     (void)n;
@@ -1038,7 +1043,7 @@ static void drawLivePage() {
 
 // VCOM 计数刷新时只重画变化行，避免 beginAppScreen 整屏清闪
 static void refreshLivePage() {
-    if (g_help_visible || g_view != Ls027View::Live) {
+    if (g_display_blanked || g_help_visible || g_view != Ls027View::Live) {
         return;
     }
     if (!g_live_drawn) {
@@ -1102,6 +1107,55 @@ static void drawLs027Screen() {
     }
 }
 
+static void noteLs027Activity() {
+    g_last_input_ms = millis();
+}
+
+// 只关自带屏，外接 LS027 继续刷新
+static void blankHostDisplay() {
+    if (g_display_blanked) {
+        return;
+    }
+    g_saved_brightness = M5Cardputer.Display.getBrightness();
+    if (g_saved_brightness == 0) {
+        g_saved_brightness = 30;
+    }
+    M5Cardputer.Display.sleep();
+    M5Cardputer.Display.waitDisplay();
+    M5Cardputer.Display.setBrightness(0);
+    g_display_blanked = true;
+}
+
+static void wakeHostDisplay(const bool redraw) {
+    if (!g_display_blanked) {
+        return;
+    }
+    M5Cardputer.Display.wakeup();
+    M5Cardputer.Display.setBrightness(g_saved_brightness);
+    g_display_blanked = false;
+    noteLs027Activity();
+    if (redraw) {
+        drawLs027Screen();
+    }
+}
+
+// 有输入时重置计时并亮屏；按键功能照常执行，外接屏上的操作不用按两次
+static void pollHostDisplay() {
+    // 勿调用 Keyboard.isChange()，会吞掉主循环的按键边沿
+    if (M5Cardputer.Keyboard.isPressed() || M5Cardputer.BtnA.isPressed()) {
+        noteLs027Activity();
+        wakeHostDisplay(true);
+        return;
+    }
+    if (g_help_visible || g_view != Ls027View::Live) {
+        noteLs027Activity();
+        return;
+    }
+    if (millis() - g_last_input_ms >= LS027_BLANK_IDLE_MS) {
+        blankHostDisplay();
+    }
+}
+
 static void cyclePattern(const Ls027Pattern pattern) {
     g_pattern = pattern;
     if (g_ok) {
@@ -1151,10 +1205,12 @@ void enterLs027App() {
     if (!beginPanel()) {
         g_view = Ls027View::Wire;
     }
+    noteLs027Activity();
     drawLs027Screen();
 }
 
 void leaveLs027App() {
+    wakeHostDisplay(false);
     g_help_visible = false;
     g_app_open = false;
     resetPxStopwatch();
@@ -1167,6 +1223,7 @@ void updateLs027App() {
     if (!g_ok || !g_app_open) {
         return;
     }
+    pollHostDisplay();
     const uint32_t now = millis();
     const bool timer_expired = pollPxTimer();
     if (!g_cleared) {
@@ -1252,6 +1309,8 @@ void pollLs027Vcom() {
 }
 
 void handleLs027App(const Keyboard_Class::KeysState& status) {
+    noteLs027Activity();
+    wakeHostDisplay(true);
     if (g_help_visible) {
         for (const char raw : status.word) {
             if (lowerKey(raw) == 'h') {
@@ -1470,6 +1529,7 @@ bool closeLs027Help() {
     if (!g_help_visible) {
         return false;
     }
+    noteLs027Activity();
     g_help_visible = false;
     drawLs027Screen();
     return true;
@@ -1484,11 +1544,16 @@ bool handleLs027Back() {
         return closeLs027Help();
     }
     if (g_view == Ls027View::Wire) {
+        noteLs027Activity();
         g_view = Ls027View::Live;
         drawLs027Screen();
         return true;
     }
     return false;
+}
+
+bool isLs027DisplayBlanked() {
+    return g_display_blanked;
 }
 
 bool isLs027StopwatchActive() {

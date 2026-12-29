@@ -3536,6 +3536,9 @@ void loop() {
         const bool on_cd = currentState == AppState::RTC && isTimeCountdownUiActive();
         if (just_expired || isCountdownAlarmRinging()) {
             if (!on_cd) {
+                if (currentState == AppState::LS027) {
+                    leaveLs027App(); // 恢复息屏中的自带屏，让闹钟可见
+                }
                 currentState = AppState::RTC;
                 presentCountdownAlarmUi();
             } else if (just_expired) {

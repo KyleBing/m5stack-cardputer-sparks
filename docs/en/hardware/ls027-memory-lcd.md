@@ -2,7 +2,7 @@
 
 The Sharp **LS027B7DH01A** (often sold as “LCD TFT 2.7" 400×240”) is a **2.7" monochrome memory LCD**: reflective, no backlight, 1-bit pixel memory. It is not the on-board 1.14" ST7789 color panel, and it is not a generic SPI TFT.
 
-Sparks firmware lights this panel from the [LS027 App](../apps/ls027): main menu `d`. The built-in screen keeps status; the glass shows a test pattern. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
+Sparks firmware lights this panel from the [LS027 App](./ls027): main menu `d`. The built-in screen keeps status; the glass shows a test pattern. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
 
 ## Extra circuitry
 
@@ -19,12 +19,12 @@ On Cardputer-ADV, **5 V power and 3.3 V logic are enough**. No boost, buck, or d
 
 Adafruit / Kuzyatech breakouts already include 5 V boost, an FPC socket, and level handling. A plain **FPC-to-2.54 mm adapter** is enough if you wire the bare panel as below.
 
-Original Cardputer only exposes Grove G1/G2, which is not enough pins. Wiring below uses **Cardputer-ADV rear EXT 2.54-14P**.
+The wiring below uses the **EXT 2.54-14P header built into Cardputer-ADV**. The earlier first-generation Cardputer (K132) lacks this header and only exposes Grove G1/G2.
 
 ## Bare panel pins
 
 <figure class="wire-fig">
-  <img src="/diagrams/ls027-fpc.svg" alt="LS027B7DH01A 10-pin FPC pinout">
+  <img src="/diagrams/ls027-fpc.svg" width="860" height="430" alt="LS027B7DH01A 10-pin FPC pinout">
   <figcaption>Bare-panel 10-pin FPC. Pin 1 is SCLK. If adapter silkscreen is mirrored, follow continuity, not left-to-right counting.</figcaption>
 </figure>
 
@@ -75,7 +75,7 @@ COM must invert periodically or the liquid crystal degrades.
 ## Check the adapter first
 
 <figure class="wire-fig">
-  <img src="/diagrams/ls027-adapter.svg" alt="Bare panel through an FPC adapter to Cardputer-ADV">
+  <img src="/diagrams/ls027-adapter.svg" width="860" height="250" alt="Bare panel through an FPC adapter to Cardputer-ADV">
   <figcaption>Prototype stack: panel → 0.5 mm FPC adapter → jumpers → rear EXT14. Cheap adapters usually have no boost.</figcaption>
 </figure>
 
@@ -83,37 +83,37 @@ Most **10-pin / 0.5 mm FPC to 2.54 mm** boards only fan out the FPC. No boost, n
 
 1. **Pitch must be 0.5 mm, 10 pins.** 0.3 mm / 1.0 mm sockets will not fit.
 2. **Contact side must match the FPC gold fingers.** Fingers down → bottom-contact; fingers up → top-contact. The wrong side shows nothing. Dual-contact sockets are the least fussy.
-3. **Power off before plugging the FPC.** Continuity-check: adapter `1` should reach the panel `SCLK` side, `10` should reach `VSSA`. If silkscreen is mirrored, follow continuity, not left-to-right counting.
+3. **Power off before plugging the FPC.** Continuity-check the direction. If adapter `1` reaches the panel `SCLK` side and `10` reaches `VSSA`, use the forward wiring. If `10` reaches `SCLK` and `1` reaches `VSSA`, the adapter is reversed; use the [reversed wiring](#reversed-wiring) below.
 
 ## Adapter wiring to Cardputer-ADV
 
 For prototypes use the fewest-wire **EXTMODE = GND** hookup. Take power from rear **#6 5VOUT** and ground from **#4 GND**. **#2 5VIN** is the Cardputer power input — do not take panel power from it.
 
-Diagrams use the same orientation as the CC1101 wiring page: **rear cover up, even pins on top, #14 left / #2 right**. Pin numbers still follow official Cap-Bus.
+First find which adapter pin reaches **SCLK**: `1` means [forward wiring](#forward-wiring), `10` means [reversed wiring](#reversed-wiring). Each signal uses the same 14P hole in both; only the adapter numbers flip.
+
+How to read the 14P view: look straight into the 14P socket on the top edge of the Cardputer-ADV. The diagram defaults to **front (screen) up**; use the switch above it for **back (dark cover) up**. Switching only rotates the 14P view by 180°, and the connections stay the same. Pin numbers follow the official Cap-Bus.
+
+### Forward wiring {#forward-wiring}
+
+Use this when adapter pin `1` reaches SCLK.
 
 <figure class="wire-fig">
-  <img src="/diagrams/ls027-map.svg" alt="LS027 adapter pads mapped to Cardputer-ADV">
-  <figcaption>Fewest-wire prototype hookup (EXTMODE=L). Adapter pad N = panel FPC pin N. Power from #6 5VOUT, not #2 5VIN.</figcaption>
+  <Ext14Wiring name="ls027-wire-fwd" height="800" alt="LS027 forward wiring: 14P view and adapter pins 1–10" />
+  <figcaption>Forward wiring: adapter 1 = SCLK. The number in the middle of each 14P cell is the adapter pin to connect.</figcaption>
 </figure>
 
-<figure class="wire-fig">
-  <img src="/diagrams/ls027-ext14.svg" alt="LS027 pins used on rear EXT14">
-  <figcaption>Rear EXT14. Green = SPI, yellow = 5 V, white = GND, orange = DISP, cyan = optional COM GPIO when EXTMODE=H.</figcaption>
-</figure>
-
-
-| Adapter | Rear 14-pin | Cardputer | Notes |
-|---------|-------------|-----------|--------|
-| `SCLK` | **#7** | **G40** | SPI clock, shared with microSD |
-| `SI` | **#9** | **G14** | SPI data, shared with microSD |
-| `SCS` | **#13** | **G5** | Chip select; do not use SD CS G12. If a Cap is attached, G5 may already be taken — move SCS to a free GPIO |
-| `EXTCOMIN` | **#4** | GND | May sit at GND when EXTMODE=L |
-| `DISP` | — | 3.3 V or **#5 G6** | Always-on may also tie to 5 V; EXT14 has **no** 3.3 V pin |
-| `VDDA` | **#6** | 5VOUT | Analog 5 V |
-| `VDD` | **#6** | 5VOUT | Digital 5 V |
-| `EXTMODE` | **#4** | GND | Serial COM |
-| `VSS` | **#4** | GND | Logic GND |
-| `VSSA` | **#4** | GND | Analog GND |
+| No. | Adapter | Rear 14-pin | Cardputer | Notes |
+|---|---------|-------------|-----------|--------|
+| **1** | `SCLK` | **#7** | **G40** | SPI clock, shared with microSD |
+| **2** | `SI` | **#9** | **G14** | SPI data, shared with microSD |
+| **3** | `SCS` | **#13** | **G5** | Chip select; do not use SD CS G12. If a Cap is attached, G5 may already be taken — move SCS to a free GPIO |
+| **4** | `EXTCOMIN` | **#4** | GND | May sit at GND when EXTMODE=L |
+| **5** | `DISP` | — | 3.3 V or **#5 G6** | Always-on may also tie to 5 V; EXT14 has **no** 3.3 V pin |
+| **6** | `VDDA` | **#6** | 5VOUT | Analog 5 V |
+| **7** | `VDD` | **#6** | 5VOUT | Digital 5 V |
+| **8** | `EXTMODE` | **#4** | GND | Serial COM |
+| **9** | `VSS` | **#4** | GND | Logic GND |
+| **10** | `VSSA` | **#4** | GND | Analog GND |
 
 ```
 LS027B7DH01A          Cardputer-ADV EXT14
@@ -130,7 +130,55 @@ LS027B7DH01A          Cardputer-ADV EXT14
 10 VSSA     ───────   #4   GND
 ```
 
-Notes:
+### Reversed wiring (mirrored adapter numbers) {#reversed-wiring}
+
+If adapter `1` reaches **SCLK**, use the forward wiring above; if adapter `10` reaches **SCLK**, use the reversed wiring below. The mapping is **adapter number = 11 − panel pin**. The Cardputer side stays the same.
+
+With the display face up and the cable running straight down into the adapter, from left to right:
+
+| Adapter | Leftmost (VSSA) | Between | Rightmost (SCLK) |
+|---|---|---|---|
+| Forward (same as panel pins) | 10 | 9 → 2 | **1** |
+| Reversed | 1 | 2 → 9 | **10** |
+
+A folded or flipped cable swaps left and right, so trust the traces or a continuity check. The table below applies only to 10-pin 1:1 adapters.
+
+<figure class="wire-fig">
+  <Ext14Wiring name="ls027-wire-rev" height="800" alt="LS027 reversed wiring: 14P view and adapter pins 1–10" />
+  <figcaption>Reversed wiring: adapter 10 = SCLK. The number in the middle of each 14P cell is the adapter pin to connect.</figcaption>
+</figure>
+
+| Adapter number (reversed) | Signal | Rear 14-pin | Cardputer | Panel pin |
+|---|---|---|---|---|
+| **1** | `VSSA` | **#4** | GND | 10 |
+| **2** | `VSS` | **#4** | GND | 9 |
+| **3** | `EXTMODE` | **#4** | GND | 8 |
+| **4** | `VDD` | **#6** | 5VOUT | 7 |
+| **5** | `VDDA` | **#6** | 5VOUT | 6 |
+| **6** | `DISP` | — | 3.3 V or **#5 G6** | 5 |
+| **7** | `EXTCOMIN` | **#4** | GND | 4 |
+| **8** | `SCS` | **#13** | **G5** | 3 |
+| **9** | `SI` | **#9** | **G14** | 2 |
+| **10** | `SCLK` | **#7** | **G40** | 1 |
+
+```
+Adapter (rev)         Cardputer-ADV EXT14
+─────────────────────────────────────────
+1  VSSA     ───────   #4   GND
+2  VSS      ───────   #4   GND
+3  EXTMODE  ───────   GND
+4  VDD      ───────   #6   5VOUT
+5  VDDA     ───────   #6   5VOUT
+6  DISP     ───────   3.3 V or G6 (#5); always-on may also use 5 V
+7  EXTCOMIN ───────   GND
+8  SCS      ───────   #13  G5
+9  SI       ───────   #9   G14
+10 SCLK     ───────   #7   G40
+```
+
+**Confirm direction before power-up.** Using the wrong order puts 5 V on the wrong signal pins, which may damage the panel or board. With power off, trace the cable or continuity-check to find which adapter number reaches the SCLK end.
+
+### Notes for both orders
 
 - **Do not put 5 V on SCLK / SI / SCS.** Those pins are 3.3 V logic.
 - `DISP` may legally sit at VDD (5 V); 3.3 V is safer, or use G6 to blank the panel.
@@ -138,14 +186,14 @@ Notes:
 - Keep jumpers short. Caps are optional on a first prototype; if the image flickers or contrast wanders, add the VDD / VDDA capacitors on the adapter.
 - SPI shares G40 / G14 with microSD; chip-select must stay separate. Current CC1101 firmware uses **G13**; G5 is only optional GDO2. This panel can use **G5** as `SCS` on a bare header. Cap modules usually take EXT **G5** as chip-select — pick another free GPIO if a Cap is plugged in.
 
-A more robust COM setup is **EXTMODE=H**: `EXTMODE` to VDD (5 V), `EXTCOMIN` to a spare GPIO such as **#3 G4**, pulsed at about 1 Hz in firmware.
+A more robust COM setup is **EXTMODE=H**: `EXTMODE` to VDD (5 V), `EXTCOMIN` to a spare GPIO such as **#3 G4**, pulsed at about 1 Hz in firmware. On a reversed adapter, `EXTMODE` is `3` and `EXTCOMIN` is `7`.
 
 ## What a custom PCB needs
 
 If the host board already has a **stable 4.8–5.5 V rail** (USB 5 V or a boosted 5 V), this panel needs **no** driver IC, level shifter, or dedicated supply. Put the connector, decoupling, and a few straps on the board.
 
 <figure class="wire-fig">
-  <img src="/diagrams/ls027-pcb.svg" alt="LS027 custom PCB nets">
+  <img src="/diagrams/ls027-pcb.svg" width="860" height="430" alt="LS027 custom PCB nets">
   <figcaption>Recommended custom-PCB nets. If the host already has 5 V, no boost or driver IC is required. Signals stay 3.3 V except the EXTMODE strap.</figcaption>
 </figure>
 
@@ -203,4 +251,4 @@ The LS027 App follows these driver notes:
 4. Remember there is no backlight; the panel is read by reflected light. Dark rooms need external illumination.
 5. If microSD or CC1101 is also on the bus, keep chip-selects separate.
 
-Usage: [LS027 App](../apps/ls027). See also: [Cardputer-ADV pinout](https://docs.m5stack.com/en/core/Cardputer-Adv). CC1101 SPI use of EXT14: [CC1101](/en/apps/cc1101).
+Usage: [LS027 App](./ls027). See also: [Cardputer-ADV pinout](https://docs.m5stack.com/en/core/Cardputer-Adv). CC1101 SPI use of EXT14: [CC1101](/en/hardware/cc1101).
