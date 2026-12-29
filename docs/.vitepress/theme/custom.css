@@ -116,3 +116,19 @@
 .vp-doc .photo-row .wire-fig {
   margin: 0;
 }
+
+/* 截图总览里的实物照片比例不一：宽屏下按原比例并排，保持等高且不裁切 */
+@media (min-width: 768px) {
+  .shots-page .vp-doc .photo-row {
+    display: flex;
+  }
+
+  .shots-page .vp-doc .photo-row .wire-fig {
+    flex: 1.5 1 0;
+    min-width: 0;
+  }
+
+  .shots-page .vp-doc .photo-row .wire-fig.square {
+    flex-grow: 0.976;
+  }
+}

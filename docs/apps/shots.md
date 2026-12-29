@@ -23,6 +23,10 @@ pageClass: shots-page
     <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 显示网格测试图">
     <figcaption>LS027 Memory LCD</figcaption>
   </figure>
+  <figure class="wire-fig square">
+    <img src="https://github.com/user-attachments/assets/32ca2890-49c0-4e00-bca7-7b19a357b86d" width="1125" height="1153" alt="Cardputer-ADV 连接带胶棒天线的 CC1101 模块，正在监听">
+    <figcaption>CC1101 数传</figcaption>
+  </figure>
 </div>
 
 ## 固件截图

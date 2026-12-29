@@ -23,6 +23,10 @@ pageClass: shots-page
     <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 showing the grid test pattern">
     <figcaption>LS027 Memory LCD</figcaption>
   </figure>
+  <figure class="wire-fig square">
+    <img src="https://github.com/user-attachments/assets/32ca2890-49c0-4e00-bca7-7b19a357b86d" width="1125" height="1153" alt="Cardputer-ADV listening through a CC1101 module with a whip antenna">
+    <figcaption>CC1101</figcaption>
+  </figure>
 </div>
 
 ## Firmware Screenshots
