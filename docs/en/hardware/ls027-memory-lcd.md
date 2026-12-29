@@ -2,7 +2,7 @@
 
 The Sharp **LS027B7DH01A** (often sold as “LCD TFT 2.7" 400×240”) is a **2.7" monochrome memory LCD**: reflective, no backlight, 1-bit pixel memory. It is not the on-board 1.14" ST7789 color panel, and it is not a generic SPI TFT.
 
-Sparks firmware lights this panel from the [LS027 App](./ls027): main menu `d`. The built-in screen keeps status; the glass shows a test pattern. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
+Sparks firmware lights this panel from the [LS027 App](./ls027): main menu `d`. The built-in screen stays off and the whole UI runs on the glass. This page covers hardware: adapter-board bring-up, wiring to Cardputer-ADV, and the same nets on a custom PCB.
 
 <figure class="wire-fig">
   <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 lit through an FPC adapter, showing the grid test pattern">
@@ -95,7 +95,7 @@ Most **10-pin / 0.5 mm FPC to 2.54 mm** boards only fan out the FPC. No boost, n
 <div class="photo-row">
   <figure class="wire-fig">
     <img src="https://github.com/user-attachments/assets/0a40b859-3770-455b-991f-35ae403757ec" width="1500" height="1000" loading="lazy" alt="Cardputer-ADV running the LS027 App with jumpers in its top 14P header">
-    <figcaption>Front: jumpers plugged into the 14P header on the top edge, with the built-in screen showing LS027 App status.</figcaption>
+    <figcaption>Front: jumpers plugged into the 14P header on the top edge, the built-in screen shows the status page from an earlier version.</figcaption>
   </figure>
   <figure class="wire-fig">
     <img src="https://github.com/user-attachments/assets/d6f945b6-842a-4f50-92b6-3528ad1b2f84" width="1500" height="1000" loading="lazy" alt="Close-up of jumpers plugged into the Cardputer-ADV 14P header">

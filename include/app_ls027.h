@@ -16,7 +16,12 @@ bool isLs027HelpVisible();
 bool handleLs027Back();
 // 截图功能名：wire / help / fonts / px-stopwatch / px-timer / px-clock / test
 void getLs027ShotFeature(char* out, size_t out_len);
-// 无按键 10s 后机身自带屏息屏
+// 外接屏工作期间机身自带屏保持关闭
 bool isLs027DisplayBlanked();
+// 截图改取外接屏画面（400x240）；外接屏未工作时返回 false
+static constexpr int LS027_SHOT_W = 400;
+static constexpr int LS027_SHOT_H = 240;
+bool readLs027ShotRow(int y, uint8_t* rgb);
+void showLs027ShotFeedback(bool ok);
 // 秒表快刷中：主循环不要再 delay，尽量抬高毫秒刷新
 bool isLs027StopwatchActive();

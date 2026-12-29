@@ -2,7 +2,7 @@
 
 Sharp **LS027B7DH01A**（常见商品名写成 “LCD TFT 2.7" 400×240”）是 **2.7 寸单色 Memory LCD**：反光、无背光、像素内 1 bit 内存。它不是机身那块 1.14" ST7789 彩屏，也不能直接当普通 SPI TFT 用。
 
-Sparks 固件用 [LS027 App](./ls027) 点亮这块屏：主菜单 `d`。机身仍显示状态；外接玻璃出测试图。本文覆盖硬件：转接板、接到 Cardputer-ADV，以及做到自己 PCB 上的接法。
+Sparks 固件用 [LS027 App](./ls027) 点亮这块屏：主菜单 `d`。运行期间机身彩屏关闭，所有界面都显示在外接屏上。本文覆盖硬件：转接板、接到 Cardputer-ADV，以及做到自己 PCB 上的接法。
 
 <figure class="wire-fig">
   <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 经 FPC 转接板点亮，显示网格测试图">
@@ -95,7 +95,7 @@ FPC 脚号 1 到 10：
 <div class="photo-row">
   <figure class="wire-fig">
     <img src="https://github.com/user-attachments/assets/0a40b859-3770-455b-991f-35ae403757ec" width="1500" height="1000" loading="lazy" alt="Cardputer-ADV 运行 LS027 App，顶部 14P 口插着杜邦线">
-    <figcaption>正面：杜邦线插在机身顶部的 14P 口，机身屏显示 LS027 App 状态。</figcaption>
+    <figcaption>正面：杜邦线插在机身顶部的 14P 口，图中机身屏为旧版状态页。</figcaption>
   </figure>
   <figure class="wire-fig">
     <img src="https://github.com/user-attachments/assets/d6f945b6-842a-4f50-92b6-3528ad1b2f84" width="1500" height="1000" loading="lazy" alt="杜邦线插入 Cardputer-ADV 14P 口的特写">

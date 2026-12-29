@@ -2,6 +2,7 @@
 #include "app_common.h"
 #include "app_ex_i2c.h"
 #include "app_header.h"
+#include "ls027_ui.h"
 #include <Adafruit_SharpMem.h>
 #include <SPI.h>
 #include <cstdlib>
@@ -29,8 +30,7 @@ static constexpr uint16_t LS027_H = 240;
 static constexpr uint32_t LS027_SPI_HZ = 2000000;
 static constexpr uint32_t LS027_VCOM_MS = 500;
 static constexpr uint32_t LS027_CLOCK_MS = 200;
-static constexpr uint32_t LS027_BLANK_IDLE_MS = 10000; // 无按键后关闭自带屏
-static constexpr int LS027_HELP_LINES = 25;
+static constexpr uint32_t LS027_TOAST_MS = 1500;
 static constexpr int LS027_PX_GAP = 1; // 点阵字相邻点之间留 1px
 static constexpr int LS027_CLOCK_DOT_MIN = 1;
 static constexpr int LS027_CLOCK_DOT_MAX = 7; // 再大 HH:MM:SS 会超出屏宽
@@ -47,10 +47,6 @@ static constexpr int LS027_BUF_BYTES = (LS027_W * LS027_H) / 8;
 static constexpr uint8_t LS027_WRITECMD = 0x01; // 与 Adafruit SharpMem 相同，LSB first
 static constexpr uint8_t LS027_VCOM_BIT = 0x02;
 static constexpr uint8_t LS027_CLEAR_BIT = 0x04;
-static constexpr int LIVE_ROW_DISP = 3;
-static constexpr int LIVE_ROW_PAT = 4;
-static constexpr int LIVE_ROW_VCOM = 5;
-static constexpr int LIVE_ROW_STAT = 6;
 
 enum class Ls027View : uint8_t {
     Live = 0,
@@ -104,22 +100,21 @@ static bool g_disp_on = false;
 static bool g_help_visible = false;
 static bool g_display_blanked = false;
 static uint8_t g_saved_brightness = 30;
-static uint32_t g_last_input_ms = 0;
 static int g_help_page = 0;
+static int g_wire_page = 0;
 static Ls027View g_view = Ls027View::Live;
-static Ls027Pattern g_pattern = Ls027Pattern::Fonts;
+static Ls027Pattern g_pattern = Ls027Pattern::PxClock;
 static bool g_cleared = false;
 static uint16_t g_refresh_count = 0;
 static uint32_t g_last_vcom_ms = 0;
-static char g_status_msg[32] = "not init";
+static char g_status_msg[48] = "";
 static uint8_t g_vcom = LS027_VCOM_BIT;
 static uint8_t* g_sent_buf = nullptr;
 static bool g_sent_valid = false;
-static bool g_live_drawn = false;
-static bool g_drawn_disp_on = false;
-static Ls027Pattern g_drawn_pattern = Ls027Pattern::Fonts;
-static uint16_t g_drawn_refresh_count = 0;
-static char g_drawn_status[32] = "";
+static char g_toast_msg[48] = "";
+static bool g_toast_visible = false;
+static uint32_t g_toast_start_ms = 0;
+static bool g_invert = false; // 测试图以外页面的反色
 static int g_font_index = 0;
 static int g_clock_sec = -1;
 static int g_clock_dot = 4;
@@ -162,8 +157,17 @@ static char lowerKey(const char raw) {
 }
 
 static void setLs027Status(const char* msg) {
-    strncpy(g_status_msg, msg, sizeof(g_status_msg) - 1);
-    g_status_msg[sizeof(g_status_msg) - 1] = '\0';
+    snprintf(g_status_msg, sizeof(g_status_msg), "%s", msg);
+}
+
+static void showToast(const char* msg) {
+    snprintf(g_toast_msg, sizeof(g_toast_msg), "%s", msg);
+    g_toast_visible = true;
+    g_toast_start_ms = millis();
+}
+
+static bool overlayVisible() {
+    return g_help_visible || g_view != Ls027View::Live;
 }
 
 static void holdOtherSpiCsIdle() {
@@ -196,16 +200,16 @@ static void resetLcdText() {
 static const char* patternName(const Ls027Pattern pattern) {
     switch (pattern) {
         case Ls027Pattern::PxStopwatch:
-            return "PXSW";
+            return "秒表";
         case Ls027Pattern::PxTimer:
-            return "TIMER";
+            return "倒计时";
         case Ls027Pattern::PxClock:
-            return "PXCLK";
+            return "时钟";
         case Ls027Pattern::Test:
-            return "TEST";
+            return "测试图";
         case Ls027Pattern::Fonts:
         default:
-            return "FONTS";
+            return "字体展示";
     }
 }
 
@@ -445,24 +449,24 @@ static void drawFireworksFrame() {
 static const char* testName(const Ls027Test test) {
     switch (test) {
         case Ls027Test::Check1:
-            return "1x1";
+            return "1x1 棋盘格";
         case Ls027Test::Check2:
-            return "2x2";
+            return "2x2 棋盘格";
         case Ls027Test::Check4:
-            return "4x4";
+            return "4x4 棋盘格";
         case Ls027Test::SolidBlack:
-            return "BLACK";
+            return "全黑";
         case Ls027Test::SolidSplit:
-            return "SPLIT";
+            return "黑白分块";
         case Ls027Test::Snow:
-            return "SNOW";
+            return "下雪";
         case Ls027Test::Fireworks:
-            return "FIREWORK";
+            return "烟花";
         case Ls027Test::Bars:
-            return "BARS";
+            return "竖条纹";
         case Ls027Test::Grid:
         default:
-            return "GRID";
+            return "网格";
     }
 }
 
@@ -507,11 +511,19 @@ static bool isTestAnim() {
            (g_test == Ls027Test::Snow || g_test == Ls027Test::Fireworks);
 }
 
+// 临时提示用英文，帮助页里的最近操作用中文
 static void setTestStatus() {
-    char msg[24];
-    snprintf(msg, sizeof(msg), "%d/%d %s%s", static_cast<int>(g_test) + 1,
-             static_cast<int>(Ls027Test::Count), testName(g_test), g_test_invert ? " inv" : "");
+    static const char* const kNames[] = {"GRID",  "1x1",  "2x2",       "4x4", "BLACK",
+                                         "SPLIT", "SNOW", "FIREWORKS", "BARS"};
+    const int index = static_cast<int>(g_test);
+    const int count = static_cast<int>(Ls027Test::Count);
+    char msg[48];
+    snprintf(msg, sizeof(msg), "%d/%d %s%s", index + 1, count, testName(g_test),
+             g_test_invert ? "（反色）" : "");
     setLs027Status(msg);
+    snprintf(msg, sizeof(msg), "%d/%d %s%s", index + 1, count, kNames[index],
+             g_test_invert ? " INV" : "");
+    showToast(msg);
 }
 
 static bool readLs027Time(struct tm& out, const char*& source) {
@@ -612,6 +624,12 @@ static void drawPixelText(const int x, const int y, const char* text, const int 
     }
 }
 
+static void drawPixelDigits(const char* text, const int dot = 3) {
+    const int y = pixelTextY(dot);
+    g_lcd.fillRect(0, y, LS027_W, LS027_CLASSIC_H * (dot + LS027_PX_GAP), LS027_WHITE);
+    drawPixelText((LS027_W - pixelTextWidth(text, dot)) / 2, y, text, dot);
+}
+
 static void drawCenteredLabel(const int y, const uint8_t size, const char* text) {
     resetLcdText();
     g_lcd.setTextSize(size);
@@ -660,20 +678,31 @@ static void togglePxStopwatch() {
     }
 }
 
-static void drawPxStopwatch() {
-    const uint32_t elapsed = pxStopwatchElapsedMs();
+static void formatPxStopwatch(const uint32_t elapsed, char* text, const size_t len) {
     const unsigned long hours = elapsed / 3600000u;
     const unsigned long minutes = (elapsed / 60000u) % 60u;
     const unsigned long seconds = (elapsed / 1000u) % 60u;
     const unsigned long ms = elapsed % 1000u;
-    char text[20];
     if (hours > 0) {
-        snprintf(text, sizeof(text), "%lu:%02lu:%02lu.%03lu", hours, minutes, seconds, ms);
+        snprintf(text, len, "%lu:%02lu:%02lu.%03lu", hours, minutes, seconds, ms);
     } else {
-        snprintf(text, sizeof(text), "%02lu:%02lu.%03lu", minutes, seconds, ms);
+        snprintf(text, len, "%02lu:%02lu.%03lu", minutes, seconds, ms);
     }
+}
+
+static void drawPxStopwatch() {
+    const uint32_t elapsed = pxStopwatchElapsedMs();
+    char text[20];
+    formatPxStopwatch(elapsed, text, sizeof(text));
     const char* status = g_pxsw_running ? "RUN" : (elapsed > 0 ? "PAUSE" : "READY");
     drawPixelTimePage("STOPWATCH", text, status, "BtnGO start/pause   x reset");
+}
+
+// 运行中只重画数字，保持毫秒刷新速度
+static void drawPxStopwatchDigits() {
+    char text[20];
+    formatPxStopwatch(pxStopwatchElapsedMs(), text, sizeof(text));
+    drawPixelDigits(text);
 }
 
 static uint32_t pxTimerSetupMs() {
@@ -863,8 +892,15 @@ static bool ensureSentBuf() {
     return g_sent_buf != nullptr;
 }
 
+static bool contentInverted() {
+    return g_pattern == Ls027Pattern::Test ? g_test_invert : g_invert;
+}
+
 static bool panelInverted() {
-    return g_pattern == Ls027Pattern::Test && g_test_invert && !g_cleared;
+    if (g_cleared && g_pattern == Ls027Pattern::Test) {
+        return false;
+    }
+    return contentInverted() && !overlayVisible();
 }
 
 static void sendLs027Line(const uint8_t* buf, const int y) {
@@ -942,12 +978,51 @@ static void clearPanelWhite() {
     }
 }
 
+// 按当前状态重画外接屏：帮助 / 接线页优先，其次是内容页和临时提示
+static void renderPanel() {
+    if (!g_ok) {
+        return;
+    }
+    if (g_help_visible) {
+        char mode[48];
+        if (g_cleared) {
+            snprintf(mode, sizeof(mode), "已清屏");
+        } else if (g_pattern == Ls027Pattern::Test) {
+            snprintf(mode, sizeof(mode), "测试图：%s", testName(g_test));
+        } else if (g_pattern == Ls027Pattern::Fonts) {
+            snprintf(mode, sizeof(mode), "字体：%s", ls027GfxFontName(g_font_index));
+        } else {
+            snprintf(mode, sizeof(mode), "%s", patternName(g_pattern));
+        }
+        const Ls027UiStatus status = {mode, g_status_msg, contentInverted(), g_refresh_count};
+        ls027UiHelp(g_lcd, g_help_page, btnGoHintLabel(), status);
+    } else if (g_view == Ls027View::Wire) {
+        ls027UiWire(g_lcd, g_wire_page, btnGoHintLabel());
+    } else if (g_cleared) {
+        g_lcd.clearDisplayBuffer();
+    } else {
+        applyPattern();
+        if (g_toast_visible) {
+            ls027UiToast(g_lcd, g_toast_msg);
+        }
+    }
+    refreshPanel();
+}
+
+// LS027 只有输入脚、没有 MISO，电气上无法探测是否接线。
+// 这里只排除没有 EXT14 的初代 Cardputer（其 G5/G6 是键盘线）和驱动初始化失败。
+static bool panelSupported() {
+    return M5.getBoard() != m5::board_t::board_M5Cardputer;
+}
+
 static bool beginPanel() {
+    if (!panelSupported()) {
+        return false;
+    }
     ensureLs027Spi();
     if (!g_begun) {
         if (!g_lcd.begin()) {
             g_ok = false;
-            setLs027Status("no 12KB buf");
             return false;
         }
         g_begun = true;
@@ -955,163 +1030,27 @@ static bool beginPanel() {
         ensureLs027Spi();
     }
     g_ok = true;
+    g_sent_valid = false;
     setDispPin(true);
-    applyPattern();
-    refreshPanel();
-    setLs027Status("panel on");
     return true;
 }
 
-static void fillHelpLines(AppHelpLine* lines) {
-    int n = 0;
-    lines[n++] = appHelpTextColored("Need Cardputer-ADV EXT14", APP_COLOR_WARN);
-    lines[n++] = appHelpText("Sharp LS027B7DH01A 400x240");
-    lines[n++] = appHelpText("Face up, cable down: L=10 R=1");
-    lines[n++] = appHelpText("VDD/VDDA = #6 5VOUT");
-    lines[n++] = appHelpLabelText("SCS", APP_COLOR_LABEL, " G5 EXT #13, active HIGH");
-    lines[n++] = appHelpLabelText("DISP", APP_COLOR_LABEL, " G6 EXT #5, drive HIGH");
-    lines[n++] = appHelpKey('t', "test patterns and animations");
-    lines[n++] = appHelpText("test: ;. switch, i invert");
-    lines[n++] = appHelpKey('f', "Adafruit GFX library fonts");
-    lines[n++] = appHelpText("[] / arrows: change font");
-    lines[n++] = appHelpKey('q', "dot-matrix stopwatch with ms");
-    lines[n++] = appHelpKey('e', "dot-matrix countdown timer");
-    lines[n++] = appHelpKey('k', "dot-matrix current time");
-    lines[n++] = appHelpText("clock: - = change time size");
-    lines[n++] = appHelpKey('x', "reset stopwatch / timer");
-    lines[n++] = appHelpText("timer: ,/ field, ;. adjust");
-    lines[n++] = appHelpBadge("BtnGO", "stopwatch / timer run");
-    lines[n++] = appHelpKey('r', "redraw / re-init panel");
-    lines[n++] = appHelpKey('w', "pin map");
-    lines[n++] = appHelpKey('c', "clear to white");
-    lines[n++] = appHelpKey('i', "invert framebuffer");
-    lines[n++] = appHelpKey('o', "DISP on / off");
-    lines[n++] = appHelpText("Idle 10s: LCD off; any key wakes");
-    lines[n++] = appHelpText("SPI 2 MHz, LSB first, Mode 0");
-    lines[n++] = appHelpText("No backlight; use ambient light");
-    (void)n;
-}
-
-static void drawLs027Help() {
-    AppHelpLine lines[LS027_HELP_LINES];
-    fillHelpLines(lines);
-    drawAppHelpLines("LS027", lines, LS027_HELP_LINES, g_help_page);
-}
-
-static int liveRowY(const int row) {
-    return APP_CONTENT_INSET_Y + row * INFO_LINE_H;
-}
-
-static void formatVcomCount(char* out, const size_t out_len) {
-    snprintf(out, out_len, "%u", static_cast<unsigned>(g_refresh_count));
-}
-
-static void drawLiveRow(const int row, const char* label, const char* value) {
-    const int x = APP_CONTENT_X;
-    const int y = liveRowY(row);
-    const int w = M5Cardputer.Display.width() - x;
-    M5Cardputer.Display.fillRect(x, y, w, INFO_LINE_H, BLACK);
-    drawInfoLineAt(x, y, label, value);
-}
-
-static void snapshotLivePage() {
-    g_live_drawn = true;
-    g_drawn_disp_on = g_disp_on;
-    g_drawn_pattern = g_pattern;
-    g_drawn_refresh_count = g_refresh_count;
-    strncpy(g_drawn_status, g_status_msg, sizeof(g_drawn_status) - 1);
-    g_drawn_status[sizeof(g_drawn_status) - 1] = '\0';
-}
-
-static void drawLivePage() {
-    beginAppScreen("LS027");
-    int y = APP_CONTENT_INSET_Y;
-    const int x = APP_CONTENT_X;
-
-    drawInfoLine(x, y, "Panel", g_ok ? "400x240 MEM" : "NO BUFFER");
-    drawInfoLine(x, y, "SPI", "2MHz LSB G40/G14");
-    drawInfoLine(x, y, "CS", "G5  DISP G6");
-    drawInfoLine(x, y, "DISP", g_disp_on ? "ON" : "OFF");
-    drawInfoLine(x, y, "Pat", patternName(g_pattern));
-
-    char vcom_buf[16];
-    formatVcomCount(vcom_buf, sizeof(vcom_buf));
-    drawInfoLine(x, y, "VCOM", vcom_buf);
-    drawInfoLine(x, y, "Stat", g_status_msg);
-    snapshotLivePage();
-}
-
-// VCOM 计数刷新时只重画变化行，避免 beginAppScreen 整屏清闪
-static void refreshLivePage() {
-    if (g_display_blanked || g_help_visible || g_view != Ls027View::Live) {
-        return;
-    }
-    if (!g_live_drawn) {
-        drawLivePage();
-        return;
-    }
-    if (g_disp_on != g_drawn_disp_on) {
-        drawLiveRow(LIVE_ROW_DISP, "DISP", g_disp_on ? "ON" : "OFF");
-        g_drawn_disp_on = g_disp_on;
-    }
-    if (g_pattern != g_drawn_pattern) {
-        drawLiveRow(LIVE_ROW_PAT, "Pat", patternName(g_pattern));
-        g_drawn_pattern = g_pattern;
-    }
-    if (g_refresh_count != g_drawn_refresh_count) {
-        char vcom_buf[16];
-        formatVcomCount(vcom_buf, sizeof(vcom_buf));
-        drawLiveRow(LIVE_ROW_VCOM, "VCOM", vcom_buf);
-        g_drawn_refresh_count = g_refresh_count;
-    }
-    if (strcmp(g_status_msg, g_drawn_status) != 0) {
-        drawLiveRow(LIVE_ROW_STAT, "Stat", g_status_msg);
-        strncpy(g_drawn_status, g_status_msg, sizeof(g_drawn_status) - 1);
-        g_drawn_status[sizeof(g_drawn_status) - 1] = '\0';
-    }
-}
-
-static void drawWirePage() {
+// 仅在外接屏驱动无法启动时使用机身屏
+static void drawHostFallback() {
     beginAppScreen("LS027");
     auto& d = M5Cardputer.Display;
-    int y = APP_CONTENT_INSET_Y;
-    const int x = APP_CONTENT_X;
     d.setTextSize(1);
-    d.setTextColor(APP_COLOR_HINT, BLACK);
-
-    const char* rows[] = {
-        "Face up cable down: L10 R1",
-        "SCLK  G40  EXT #7",
-        "SI    G14  EXT #9",
-        "SCS   G5   EXT #13",
-        "DISP  G6   EXT #5",
-        "VDD   5V   EXT #6",
-        "GND/EXTMODE/COMIN #4",
-    };
-    for (const char* row : rows) {
-        d.setCursor(x, y);
-        d.print(row);
-        y += 12;
-    }
     d.setTextColor(APP_COLOR_WARN, BLACK);
-    d.setCursor(x, y + 2);
-    d.print("Do not put 5V on SPI pins");
+    d.setCursor(APP_CONTENT_X, APP_CONTENT_INSET_Y + 4);
+    d.print(panelSupported() ? "Panel init failed" : "Need Cardputer-ADV");
+    d.setTextColor(APP_COLOR_HINT, BLACK);
+    d.setCursor(APP_CONTENT_X, APP_CONTENT_INSET_Y + 18);
+    d.print(panelSupported() ? "No 12KB buffer, press r to retry" : "This board has no EXT14");
+    d.setCursor(APP_CONTENT_X, APP_CONTENT_INSET_Y + 32);
+    d.printf("%s back", btnGoHintLabel());
 }
 
-static void drawLs027Screen() {
-    g_live_drawn = false;
-    if (g_view == Ls027View::Wire) {
-        drawWirePage();
-    } else {
-        drawLivePage();
-    }
-}
-
-static void noteLs027Activity() {
-    g_last_input_ms = millis();
-}
-
-// 只关自带屏，外接 LS027 继续刷新
+// 使用外接屏期间关闭机身彩屏
 static void blankHostDisplay() {
     if (g_display_blanked) {
         return;
@@ -1120,73 +1059,65 @@ static void blankHostDisplay() {
     if (g_saved_brightness == 0) {
         g_saved_brightness = 30;
     }
+    M5Cardputer.Display.setBrightness(0);
     M5Cardputer.Display.sleep();
     M5Cardputer.Display.waitDisplay();
-    M5Cardputer.Display.setBrightness(0);
     g_display_blanked = true;
 }
 
-static void wakeHostDisplay(const bool redraw) {
+static void wakeHostDisplay() {
     if (!g_display_blanked) {
         return;
     }
     M5Cardputer.Display.wakeup();
     M5Cardputer.Display.setBrightness(g_saved_brightness);
     g_display_blanked = false;
-    noteLs027Activity();
-    if (redraw) {
-        drawLs027Screen();
-    }
 }
 
-// 有输入时重置计时并亮屏；按键功能照常执行，外接屏上的操作不用按两次
-static void pollHostDisplay() {
-    // 勿调用 Keyboard.isChange()，会吞掉主循环的按键边沿
-    if (M5Cardputer.Keyboard.isPressed() || M5Cardputer.BtnA.isPressed()) {
-        noteLs027Activity();
-        wakeHostDisplay(true);
+static void startPanel() {
+    if (!beginPanel()) {
+        drawHostFallback();
         return;
     }
-    if (g_help_visible || g_view != Ls027View::Live) {
-        noteLs027Activity();
-        return;
+    blankHostDisplay();
+    g_view = Ls027View::Live;
+    g_cleared = false;
+    g_invert = false;
+    g_toast_visible = false;
+    setLs027Status("屏幕已开启");
+    renderPanel();
+}
+
+static void openOverlay(const bool help) {
+    g_toast_visible = false;
+    if (help) {
+        g_help_visible = true;
+        g_help_page = 0;
+    } else {
+        g_view = Ls027View::Wire;
+        g_wire_page = 0;
     }
-    if (millis() - g_last_input_ms >= LS027_BLANK_IDLE_MS) {
-        blankHostDisplay();
-    }
+    setDispPin(true);
+    renderPanel();
 }
 
 static void cyclePattern(const Ls027Pattern pattern) {
     g_pattern = pattern;
-    if (g_ok) {
-        applyPattern();
-        refreshPanel();
-        g_last_clock_ms = millis();
-        g_last_anim_ms = millis();
-        if (pattern == Ls027Pattern::Test) {
-            setTestStatus();
-        } else {
-            setLs027Status(patternName(pattern));
-        }
+    g_view = Ls027View::Live;
+    g_cleared = false;
+    g_invert = false;
+    g_toast_visible = false;
+    g_last_clock_ms = millis();
+    g_last_anim_ms = millis();
+    setDispPin(true);
+    if (pattern == Ls027Pattern::Test) {
+        setTestStatus();
+    } else {
+        char msg[32];
+        snprintf(msg, sizeof(msg), "打开%s", patternName(pattern));
+        setLs027Status(msg);
     }
-    drawLs027Screen();
-}
-
-static int getDemoNavDelta(const Keyboard_Class::KeysState& status) {
-    const int help_delta = getHelpNavDelta(status);
-    if (help_delta != 0) {
-        return help_delta;
-    }
-    for (const char raw : status.word) {
-        const char c = lowerKey(raw);
-        if (c == ',' || c == ';') {
-            return -1;
-        }
-        if (c == '/' || c == '.') {
-            return 1;
-        }
-    }
-    return 0;
+    renderPanel();
 }
 
 } // namespace
@@ -1197,36 +1128,39 @@ void enterLs027App() {
     g_help_visible = false;
     g_help_page = 0;
     g_view = Ls027View::Live;
-    g_pattern = Ls027Pattern::Fonts;
+    g_pattern = Ls027Pattern::PxClock;
     g_test = Ls027Test::Grid;
     g_test_invert = false;
     g_refresh_count = 0;
-    setLs027Status("init...");
-    if (!beginPanel()) {
-        g_view = Ls027View::Wire;
-    }
-    noteLs027Activity();
-    drawLs027Screen();
+    startPanel();
 }
 
 void leaveLs027App() {
-    wakeHostDisplay(false);
+    wakeHostDisplay();
     g_help_visible = false;
+    g_view = Ls027View::Live;
+    g_toast_visible = false;
     g_app_open = false;
     resetPxStopwatch();
     resetPxTimer();
-    setDispPin(false);
-    idleChipSelect();
+    if (panelSupported()) {
+        setDispPin(false);
+        idleChipSelect();
+    }
 }
 
 void updateLs027App() {
     if (!g_ok || !g_app_open) {
         return;
     }
-    pollHostDisplay();
     const uint32_t now = millis();
     const bool timer_expired = pollPxTimer();
-    if (!g_cleared) {
+    if (g_toast_visible && now - g_toast_start_ms >= LS027_TOAST_MS) {
+        g_toast_visible = false;
+        renderPanel();
+        return;
+    }
+    if (!g_cleared && !overlayVisible()) {
         if (isTestAnim()) {
             if (now - g_last_anim_ms >= LS027_ANIM_MS) {
                 if (g_test == Ls027Test::Snow) {
@@ -1236,41 +1170,43 @@ void updateLs027App() {
                     stepFireworks();
                     drawFireworksFrame();
                 }
+                if (g_toast_visible) {
+                    ls027UiToast(g_lcd, g_toast_msg);
+                }
                 refreshPanel();
                 g_last_anim_ms = now;
-                refreshLivePage();
             }
             return;
         }
         if (g_pattern == Ls027Pattern::PxStopwatch) {
-            if (!g_help_visible && M5Cardputer.BtnA.wasPressed()) {
+            if (M5Cardputer.BtnA.wasPressed()) {
                 togglePxStopwatch();
-                drawPxStopwatch();
-                refreshPanel();
-                refreshLivePage();
+                setLs027Status(g_pxsw_running ? "开始计时" : "暂停计时");
+                g_toast_visible = false;
+                renderPanel();
             }
             if (g_pxsw_running) {
-                drawPxStopwatch();
+                drawPxStopwatchDigits();
                 refreshPanel();
-                if (now - g_last_clock_ms >= 1000) {
-                    g_last_clock_ms = now;
-                    refreshLivePage();
-                }
                 return;
             }
         } else if (g_pattern == Ls027Pattern::PxTimer) {
             bool redraw = timer_expired;
-            if (!g_help_visible && M5Cardputer.BtnA.wasPressed()) {
+            if (timer_expired) {
+                setLs027Status("倒计时结束");
+            }
+            if (M5Cardputer.BtnA.wasPressed()) {
                 togglePxTimer();
+                setLs027Status(g_tm_phase == PxTimerPhase::Running  ? "开始倒计时"
+                               : g_tm_phase == PxTimerPhase::Paused ? "暂停倒计时"
+                                                                    : "设置倒计时");
                 redraw = true;
             } else if (g_tm_phase == PxTimerPhase::Running &&
                        pxTimerDisplaySec() != g_tm_drawn_sec) {
                 redraw = true;
             }
             if (redraw) {
-                drawPxTimer();
-                refreshPanel();
-                refreshLivePage();
+                renderPanel();
                 return;
             }
         } else if (g_pattern == Ls027Pattern::PxClock &&
@@ -1281,16 +1217,17 @@ void updateLs027App() {
             const int sec = ok ? timeinfo.tm_sec : -2;
             g_last_clock_ms = now;
             if (sec != g_clock_sec) {
-                drawPxClock();
-                refreshPanel();
-                refreshLivePage();
+                renderPanel();
                 return;
             }
         }
     }
     if (now - g_last_vcom_ms >= LS027_VCOM_MS) {
-        refreshPanel();
-        refreshLivePage();
+        if (g_help_visible && g_help_page == 1) {
+            renderPanel();
+        } else {
+            refreshPanel();
+        }
     }
 }
 
@@ -1309,21 +1246,26 @@ void pollLs027Vcom() {
 }
 
 void handleLs027App(const Keyboard_Class::KeysState& status) {
-    noteLs027Activity();
-    wakeHostDisplay(true);
+    if (!g_ok) {
+        for (const char raw : status.word) {
+            if (lowerKey(raw) == 'r') {
+                startPanel();
+                return;
+            }
+        }
+        return;
+    }
     if (g_help_visible) {
         for (const char raw : status.word) {
             if (lowerKey(raw) == 'h') {
-                g_help_visible = false;
-                drawLs027Screen();
+                closeLs027Help();
                 return;
             }
         }
         const int delta = getHelpNavDelta(status);
         if (delta != 0) {
-            g_help_page =
-                applyHelpPageDelta(g_help_page, appHelpPageCount(LS027_HELP_LINES), delta);
-            drawLs027Help();
+            g_help_page = applyHelpPageDelta(g_help_page, LS027_UI_HELP_PAGES, delta);
+            renderPanel();
         }
         return;
     }
@@ -1331,20 +1273,20 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
     for (const char raw : status.word) {
         const char c = lowerKey(raw);
         if (c == 'h') {
-            g_help_visible = true;
-            g_help_page = 0;
-            drawLs027Help();
+            openOverlay(true);
             return;
         }
         if (c == 'w') {
-            g_view = Ls027View::Wire;
-            drawLs027Screen();
+            if (g_view == Ls027View::Wire) {
+                g_view = Ls027View::Live;
+                renderPanel();
+            } else {
+                openOverlay(false);
+            }
             return;
         }
         if (c == 'r') {
-            beginPanel();
-            g_view = Ls027View::Live;
-            drawLs027Screen();
+            startPanel();
             return;
         }
         if (c == 't') {
@@ -1367,80 +1309,77 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
             cyclePattern(Ls027Pattern::PxClock);
             return;
         }
-        if (g_ok && g_pattern == Ls027Pattern::PxClock &&
+        if (c == 'c') {
+            g_view = Ls027View::Live;
+            g_toast_visible = false;
+            g_cleared = true;
+            g_invert = false;
+            clearPanelWhite();
+            ++g_refresh_count;
+            g_last_vcom_ms = millis();
+            setLs027Status("清屏");
+            return;
+        }
+        if (g_view == Ls027View::Wire) {
+            continue;
+        }
+        if (g_pattern == Ls027Pattern::PxClock &&
             (c == '-' || c == '_' || c == '=' || c == '+')) {
             const int step = (c == '=' || c == '+') ? 1 : -1;
             g_clock_dot = constrain(g_clock_dot + step, LS027_CLOCK_DOT_MIN, LS027_CLOCK_DOT_MAX);
             g_cleared = false;
-            drawPxClock();
-            refreshPanel();
-            char msg[16];
-            snprintf(msg, sizeof(msg), "clock %dx", g_clock_dot);
+            char msg[32];
+            snprintf(msg, sizeof(msg), "字号 %d/%d", g_clock_dot, LS027_CLOCK_DOT_MAX);
             setLs027Status(msg);
-            refreshLivePage();
+            snprintf(msg, sizeof(msg), "SIZE %d/%d", g_clock_dot, LS027_CLOCK_DOT_MAX);
+            showToast(msg);
+            renderPanel();
             return;
         }
-        if (c == 'x' && g_ok) {
+        if (c == 'x') {
             if (g_pattern == Ls027Pattern::PxStopwatch) {
                 resetPxStopwatch();
-                drawPxStopwatch();
             } else if (g_pattern == Ls027Pattern::PxTimer) {
                 resetPxTimer();
-                drawPxTimer();
             } else {
                 continue;
             }
             g_cleared = false;
-            refreshPanel();
-            setLs027Status("reset");
-            drawLs027Screen();
-            return;
-        }
-        if (c == 'c') {
-            if (g_ok) {
-                g_cleared = true;
-                clearPanelWhite();
-                ++g_refresh_count;
-                g_last_vcom_ms = millis();
-                setLs027Status("cleared");
-            }
-            drawLs027Screen();
-            return;
-        }
-        if (c == 'i' && g_ok && g_pattern == Ls027Pattern::Test) {
-            g_test_invert = !g_test_invert;
-            if (g_cleared) {
-                g_cleared = false;
-                drawTestPage();
-            }
-            refreshPanel();
-            setTestStatus();
-            refreshLivePage();
+            setLs027Status("重置计时");
+            renderPanel();
             return;
         }
         if (c == 'i') {
-            if (g_ok && g_lcd.getBuffer() != nullptr) {
-                uint8_t* buf = g_lcd.getBuffer();
-                const int nbytes = (LS027_W * LS027_H) / 8;
-                for (int i = 0; i < nbytes; ++i) {
-                    buf[i] = static_cast<uint8_t>(~buf[i]);
-                }
+            if (g_pattern == Ls027Pattern::Test) {
+                g_test_invert = !g_test_invert;
+                g_cleared = false;
+                setTestStatus();
+                renderPanel();
+            } else {
+                g_invert = !g_invert;
+                setLs027Status(g_invert ? "开启反色" : "关闭反色");
                 refreshPanel();
-                setLs027Status("inverted");
             }
-            drawLs027Screen();
             return;
         }
         if (c == 'o') {
             setDispPin(!g_disp_on);
-            setLs027Status(g_disp_on ? "DISP on" : "DISP off");
-            drawLs027Screen();
+            setLs027Status(g_disp_on ? "开启显示" : "关闭显示");
             return;
         }
     }
 
+    if (g_view == Ls027View::Wire) {
+        const int delta = getHelpNavDelta(status);
+        if (delta != 0) {
+            g_wire_page = applyHelpPageDelta(g_wire_page, LS027_UI_WIRE_PAGES, delta);
+            renderPanel();
+        }
+        return;
+    }
+
     if (g_pattern == Ls027Pattern::PxTimer) {
-        if (!g_ok || g_tm_phase != PxTimerPhase::Setup) {
+        if (g_tm_phase != PxTimerPhase::Setup) {
             return;
         }
         int field_delta = getBracketNavDelta(status);
@@ -1475,9 +1414,8 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
             adjustPxTimer(value_delta);
         }
         g_cleared = false;
-        drawPxTimer();
-        refreshPanel();
-        refreshLivePage();
+        setLs027Status("调整倒计时");
+        renderPanel();
         return;
     }
 
@@ -1497,31 +1435,24 @@ void handleLs027App(const Keyboard_Class::KeysState& status) {
                 step = 1;
             }
         }
-        if (step != 0 && g_ok) {
+        if (step != 0) {
             const int count = static_cast<int>(Ls027Test::Count);
             g_test = static_cast<Ls027Test>((static_cast<int>(g_test) + step + count) % count);
             g_cleared = false;
-            drawTestPage();
-            refreshPanel();
             g_last_anim_ms = millis();
             setTestStatus();
-            refreshLivePage();
+            renderPanel();
         }
         return;
     }
 
-    const int delta = getDemoNavDelta(status);
-    if (delta == 0 || !g_ok) {
-        return;
-    }
-    if (g_pattern == Ls027Pattern::Fonts) {
+    const int delta = getHelpNavDelta(status);
+    if (delta != 0 && g_pattern == Ls027Pattern::Fonts) {
         const int font_count = ls027GfxFontCount();
         g_font_index = (g_font_index + delta + font_count) % font_count;
         g_cleared = false;
-        drawFontPage();
-        refreshPanel();
-        setLs027Status(ls027GfxFontName(g_font_index));
-        drawLs027Screen();
+        setLs027Status("切换字体");
+        renderPanel();
     }
 }
 
@@ -1529,9 +1460,8 @@ bool closeLs027Help() {
     if (!g_help_visible) {
         return false;
     }
-    noteLs027Activity();
     g_help_visible = false;
-    drawLs027Screen();
+    renderPanel();
     return true;
 }
 
@@ -1544,9 +1474,8 @@ bool handleLs027Back() {
         return closeLs027Help();
     }
     if (g_view == Ls027View::Wire) {
-        noteLs027Activity();
         g_view = Ls027View::Live;
-        drawLs027Screen();
+        renderPanel();
         return true;
     }
     return false;
@@ -1558,7 +1487,43 @@ bool isLs027DisplayBlanked() {
 
 bool isLs027StopwatchActive() {
     return g_app_open && g_ok && !g_cleared && g_pattern == Ls027Pattern::PxStopwatch &&
-           g_pxsw_running && !g_help_visible;
+           g_pxsw_running && !overlayVisible();
+}
+
+bool readLs027ShotRow(const int y, uint8_t* rgb) {
+    if (!g_app_open || !g_ok || g_lcd.getBuffer() == nullptr) {
+        return false;
+    }
+    const uint8_t* row = g_lcd.getBuffer() + y * LS027_BPL;
+    const bool inverted = panelInverted();
+    for (int x = 0; x < LS027_W; ++x) {
+        const bool white = (((row[x / 8] >> (x & 7)) & 1) != 0) != inverted;
+        memset(rgb + x * 3, white ? 0xFF : 0x00, 3);
+    }
+    return true;
+}
+
+void showLs027ShotFeedback(const bool ok) {
+    if (!g_app_open || !g_ok) {
+        return;
+    }
+    uint8_t* buf = g_lcd.getBuffer();
+    if (ok) {
+        for (int i = 0; i < LS027_BUF_BYTES; ++i) {
+            buf[i] = static_cast<uint8_t>(~buf[i]);
+        }
+        refreshPanel();
+        delay(80);
+        for (int i = 0; i < LS027_BUF_BYTES; ++i) {
+            buf[i] = static_cast<uint8_t>(~buf[i]);
+        }
+        refreshPanel();
+        return;
+    }
+    ls027UiToast(g_lcd, "SHOT FAILED");
+    refreshPanel();
+    delay(1100);
+    renderPanel();
 }
 
 void getLs027ShotFeature(char* out, const size_t out_len) {

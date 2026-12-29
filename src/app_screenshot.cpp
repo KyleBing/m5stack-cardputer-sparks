@@ -1,5 +1,6 @@
 #include "app_screenshot.h"
 #include "app_common.h"
+#include "app_ls027.h"
 #include "app_web.h"
 #include "M5Cardputer.h"
 #include <lgfx/utility/lgfx_miniz.h>
@@ -301,10 +302,16 @@ static bool shotRleCompressBuf(ShotRleZlib* z, const uint8_t* data, const size_t
     return z->ok;
 }
 
+// LS027 外接屏工作时截取外接屏，否则读机身屏
+static void shotReadRow(const int y, const int w, uint8_t* row) {
+    if (!readLs027ShotRow(y, row)) {
+        M5Cardputer.Display.readRectRGB(0, y, w, 1, row);
+    }
+}
+
 // 低内存路径：Up 过滤 + RLE zlib，堆占用约数 KB（勿用未压缩 store，体积≈BMP）
 static bool captureDisplayToPngRle(File& f, const int w, const int h, uint8_t* row, char* err,
                                    const size_t err_len) {
-    auto& d = M5Cardputer.Display;
     const int bpl = w * 3;
     const size_t row_bytes = static_cast<size_t>(bpl) + 1u;
 
@@ -334,7 +341,7 @@ static bool captureDisplayToPngRle(File& f, const int w, const int h, uint8_t* r
     }
 
     for (int y = 0; ok && y < h; y++) {
-        d.readRectRGB(0, y, w, 1, row);
+        shotReadRow(y, w, row);
         filtered[0] = 2; // Up
         for (int i = 0; i < bpl; i++) {
             filtered[i + 1] = static_cast<uint8_t>(row[i] - prev[i]);
@@ -380,7 +387,6 @@ static bool captureDisplayToPngRle(File& f, const int w, const int h, uint8_t* r
 // tdefl 压缩路径（堆上分配 compressor + IDAT 缓冲；Up 过滤利于 UI）
 static bool captureDisplayToPngDeflate(File& f, const int w, const int h, uint8_t* row, char* err,
                                        const size_t err_len) {
-    auto& d = M5Cardputer.Display;
     const int bpl = w * 3;
 
     auto* comp = static_cast<tdefl_compressor*>(malloc(sizeof(tdefl_compressor)));
@@ -418,7 +424,7 @@ static bool captureDisplayToPngDeflate(File& f, const int w, const int h, uint8_
     if (ok) {
         const uint8_t filter = 2; // Up
         for (int y = 0; y < h; y++) {
-            d.readRectRGB(0, y, w, 1, row);
+            shotReadRow(y, w, row);
             for (int i = 0; i < bpl; i++) {
                 filtered[i] = static_cast<uint8_t>(row[i] - prev[i]);
             }
@@ -471,14 +477,15 @@ static bool shotLowHeapForDeflate() {
 
 static bool captureDisplayToPngFile(File& f, char* err, const size_t err_len) {
     auto& d = M5Cardputer.Display;
-    if (!d.isReadable()) {
+    const bool external = isLs027DisplayBlanked();
+    if (!external && !d.isReadable()) {
         snprintf(err, err_len, "panel not readable");
         return false;
     }
 
-    const int w = d.width();
-    const int h = d.height();
-    if (w <= 0 || h <= 0 || w > 320 || h > 240) {
+    const int w = external ? LS027_SHOT_W : d.width();
+    const int h = external ? LS027_SHOT_H : d.height();
+    if (!external && (w <= 0 || h <= 0 || w > 320 || h > 240)) {
         snprintf(err, err_len, "bad size %dx%d", w, h);
         return false;
     }
@@ -978,6 +985,10 @@ bool saveScreenshotToFlash(const char* app_slug, char* out_name, const size_t ou
 
 // 截图成功后反色闪一下，不重绘界面
 static void flashScreenshotFeedback() {
+    if (isLs027DisplayBlanked()) {
+        showLs027ShotFeedback(true);
+        return;
+    }
     auto& d = M5Cardputer.Display;
     const bool inv = d.getInvert();
     d.invertDisplay(!inv);
@@ -987,6 +998,10 @@ static void flashScreenshotFeedback() {
 
 // 空间不足等失败：底栏黄条提示（约 1s；下层可能被盖住，交互后界面会重绘）
 static void showScreenshotFailTip(const char* msg) {
+    if (isLs027DisplayBlanked()) {
+        showLs027ShotFeedback(false);
+        return;
+    }
     auto& d = M5Cardputer.Display;
     const int screen_w = d.width();
     const int screen_h = d.height();
