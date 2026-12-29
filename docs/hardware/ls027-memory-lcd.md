@@ -4,6 +4,11 @@ Sharp **LS027B7DH01A**（常见商品名写成 “LCD TFT 2.7" 400×240”）是
 
 Sparks 固件用 [LS027 App](./ls027) 点亮这块屏：主菜单 `d`。机身仍显示状态；外接玻璃出测试图。本文覆盖硬件：转接板、接到 Cardputer-ADV，以及做到自己 PCB 上的接法。
 
+<figure class="wire-fig">
+  <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 经 FPC 转接板点亮，显示网格测试图">
+  <figcaption>实物：LS027 裸屏的 FPC 排线插进转接板，再用杜邦线引出。屏幕正在显示网格测试图。</figcaption>
+</figure>
+
 ## 要不要额外电路
 
 Cardputer-ADV 上，**电源和 3.3 V 逻辑基本够用**，不必再做升压、降压或专用驱动芯片。
@@ -86,6 +91,17 @@ FPC 脚号 1 到 10：
 3. **先断电再插拔 FPC**。用万用表蜂鸣档确认方向：转接板标号 `1` 通到屏的 `SCLK` 那一侧、`10` 通到 `VSSA` 时按正序接。如果标号 `10` 通到 `SCLK`、`1` 通到 `VSSA`，说明转接板是反序，改用下面的[反序接法](#reversed-wiring)。
 
 ## 用转接板接到 Cardputer-ADV
+
+<div class="photo-row">
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/0a40b859-3770-455b-991f-35ae403757ec" width="1500" height="1000" loading="lazy" alt="Cardputer-ADV 运行 LS027 App，顶部 14P 口插着杜邦线">
+    <figcaption>正面：杜邦线插在机身顶部的 14P 口，机身屏显示 LS027 App 状态。</figcaption>
+  </figure>
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/d6f945b6-842a-4f50-92b6-3528ad1b2f84" width="1500" height="1000" loading="lazy" alt="杜邦线插入 Cardputer-ADV 14P 口的特写">
+    <figcaption>14P 口特写。具体插哪个孔，以下面的接线图为准。</figcaption>
+  </figure>
+</div>
 
 原型阶段用 **EXTMODE = GND** 的最简接法。电源用背面 **#6 5VOUT**，地用 **#4 GND**。**#2 5VIN** 是机器供电输入，不要从这里取电。
 

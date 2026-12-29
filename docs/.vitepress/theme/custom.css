@@ -104,3 +104,15 @@
   line-height: 1.45;
   color: var(--vp-c-text-2);
 }
+
+/* 实物照片并排，窄屏自动折成单列 */
+.vp-doc .photo-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 1rem 0 1.35rem;
+}
+
+.vp-doc .photo-row .wire-fig {
+  margin: 0;
+}

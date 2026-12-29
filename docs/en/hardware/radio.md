@@ -24,6 +24,11 @@ Buy a **ready-made 4-pin board**. Neither TEA5767 nor RDA5807M needs soldering. 
 
 Do not buy a bare board that still needs headers, an antenna, or an audio jack soldered on.
 
+<figure class="wire-fig">
+  <img src="https://github.com/user-attachments/assets/5c786f9f-5b91-4530-8fc8-e2a668969ba1" width="1500" height="1000" loading="lazy" alt="Cardputer-ADV playing 89.8 MHz through a radio module">
+  <figcaption>The real setup: the radio module at lower left connects to the left Grove port. This photo adds an amplifier board and a small speaker; wired 3.5 mm headphones or powered speakers plugged into the module jack work too.</figcaption>
+</figure>
+
 The front view below shows the Cardputer-ADV left Grove port **with the screen up, looking straight into the socket**. Left to right: GND, 5V, G2, G1. Slide the switch next to it to **5VOUT** so the port powers the module.
 
 <figure class="wire-fig">

@@ -24,6 +24,11 @@
 
 不要买需要自己焊排针、天线或音频座的裸板。
 
+<figure class="wire-fig">
+  <img src="https://github.com/user-attachments/assets/5c786f9f-5b91-4530-8fc8-e2a668969ba1" width="1500" height="1000" loading="lazy" alt="Cardputer-ADV 连接收音机模块并播放 89.8 MHz">
+  <figcaption>实物接法：左下角的收音机模块接到左侧 Grove 口。照片里另外用功放板和小喇叭外放，直接把 3.5 mm 有线耳机或有源音箱插到模块耳机孔也可以。</figcaption>
+</figure>
+
 下图是 Cardputer-ADV 左侧 Grove 口的正视图：**屏幕朝上，正对机身左侧的插孔**，从左到右依次是 GND、5V、G2、G1。旁边的拨动开关要拨到 **5VOUT**，Grove 口才会给模块供电。
 
 <figure class="wire-fig">

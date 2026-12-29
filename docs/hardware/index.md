@@ -10,6 +10,17 @@
 
 LS027 的转接板选型、[反序接线](./ls027-memory-lcd#reversed-wiring)和自绘 PCB 见 [LS027 硬件说明](./ls027-memory-lcd)。
 
+<div class="photo-row">
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/0a40b859-3770-455b-991f-35ae403757ec" width="1500" height="1000" alt="Cardputer-ADV 运行 LS027 App，顶部 14P 口插着杜邦线">
+    <figcaption>外接 LS027：杜邦线插在机身顶部的 EXT14 口。</figcaption>
+  </figure>
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/d6f945b6-842a-4f50-92b6-3528ad1b2f84" width="1500" height="1000" alt="杜邦线插入 Cardputer-ADV 14P 口的特写">
+    <figcaption>EXT14 口特写。具体插哪个孔，见各硬件页面的接线图。</figcaption>
+  </figure>
+</div>
+
 ## 接线前注意
 
 - 先断电再接线或拔线。

@@ -10,9 +10,24 @@ pageClass: shots-page
 
 # 截图总览
 
-固件实拍（`Fn+s`），按文件名排序平铺。
-
 [← 返回功能目录](/apps/)
+
+## 硬件实拍
+
+<div class="photo-row">
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/5c786f9f-5b91-4530-8fc8-e2a668969ba1" width="1500" height="1000" alt="Cardputer-ADV 连接收音机模块并播放 89.8 MHz">
+    <figcaption>Radio 收音机</figcaption>
+  </figure>
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 显示网格测试图">
+    <figcaption>LS027 Memory LCD</figcaption>
+  </figure>
+</div>
+
+## 固件截图
+
+固件实拍（`Fn+s`），按文件名排序平铺。
 
 <div class="shot-gallery">
 

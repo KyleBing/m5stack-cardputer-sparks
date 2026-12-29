@@ -10,9 +10,24 @@ pageClass: shots-page
 
 # Screenshot Gallery
 
-Device captures (`Fn+s`), sorted by filename.
-
 [← Back to Apps](/en/apps/)
+
+## Hardware Photos
+
+<div class="photo-row">
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/5c786f9f-5b91-4530-8fc8-e2a668969ba1" width="1500" height="1000" alt="Cardputer-ADV playing 89.8 MHz through a radio module">
+    <figcaption>Radio</figcaption>
+  </figure>
+  <figure class="wire-fig">
+    <img src="https://github.com/user-attachments/assets/61c46608-8ef2-46c5-99ca-b694c113cbd2" width="1500" height="1000" alt="LS027 showing the grid test pattern">
+    <figcaption>LS027 Memory LCD</figcaption>
+  </figure>
+</div>
+
+## Firmware Screenshots
+
+Device captures (`Fn+s`), sorted by filename.
 
 <div class="shot-gallery">
 
