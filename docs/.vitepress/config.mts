@@ -24,7 +24,8 @@ const base = SITE_ROOT
     ? `/${VERSION_PATH}/`
     : '/'
 
-// 多版本构建脚本写入；缺失时仅当前版本（本地 docs:dev）
+// 多版本构建脚本写入；仅在该脚本调用构建时读取（以 DOCS_OUT_DIR 判断）。
+// 本地 docs:dev / docs:build 忽略残留的列表，只显示当前版本
 type DocVersionEntry = {
   label: string
   version: string
@@ -33,7 +34,7 @@ type DocVersionEntry = {
 }
 function loadDocVersions(): DocVersionEntry[] {
   const p = resolve(vpDir, 'versions.generated.json')
-  if (!existsSync(p)) {
+  if (!process.env.DOCS_OUT_DIR || !existsSync(p)) {
     return [{ label: `${DOC_VERSION} (latest)`, version: DOC_VERSION, path: '', latest: true }]
   }
   try {
