@@ -20,5 +20,7 @@ int ls027UiText(Adafruit_GFX& lcd, int x, int y, const char* text, uint16_t colo
                 int scale = 1);
 void ls027UiTextCentered(Adafruit_GFX& lcd, int y, const char* text, int scale = 1);
 void ls027UiToast(Adafruit_GFX& lcd, const char* text);
+// 右上角电池信息：电压 + 百分比 + 五格图标；level < 0 表示读数无效
+void ls027UiBattery(Adafruit_GFX& lcd, int level, int mv);
 void ls027UiHelp(Adafruit_GFX& lcd, int page, const char* back_key, const Ls027UiStatus& status);
 void ls027UiWire(Adafruit_GFX& lcd, int page, const char* back_key);

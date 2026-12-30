@@ -3766,6 +3766,8 @@ void loop() {
     } else if (currentState == AppState::HID_KEYBOARD) {
         // HID 键盘：更密采样 + 排空 BLE 发送队列
         delay(2);
+    } else if (currentState == AppState::LS027 && idleLs027Clock()) {
+        // LS027 时钟每秒一拍，等待期间有按键立即返回
     } else if (currentState == AppState::LS027 && isLs027StopwatchActive()) {
         // LS027 秒表尽量快刷毫秒，主循环不额外 delay
     } else if (currentState != AppState::BMI && currentState != AppState::MIC &&

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <sys/time.h>
 
 int ls027GfxFontCount();
 const char* ls027GfxFontName(int index);
@@ -29,7 +30,13 @@ static constexpr uint16_t LS027_W = 400;
 static constexpr uint16_t LS027_H = 240;
 static constexpr uint32_t LS027_SPI_HZ = 2000000;
 static constexpr uint32_t LS027_VCOM_MS = 500;
-static constexpr uint32_t LS027_CLOCK_MS = 200;
+// 时钟每秒只刷一次，顺带翻转 VCOM（规格 fCOM ≥ 0.5 Hz，即至少每秒翻转一次）
+static constexpr uint32_t LS027_CLOCK_MS = 1000;
+static constexpr uint32_t LS027_CLOCK_CPU_MHZ = 80; // 再低会改变 APB，影响 SPI / I2C
+static constexpr uint32_t LS027_CLOCK_POLL_MS = 20;
+static constexpr int LS027_KEY_INT = 11; // TCA8418 INT，低电平表示有按键事件
+static constexpr uint32_t LS027_BAT_MS = 10000;
+static constexpr int LS027_BAT_SAMPLES = 8;
 static constexpr uint32_t LS027_TOAST_MS = 1500;
 static constexpr int LS027_PX_GAP = 1; // 点阵字相邻点之间留 1px
 static constexpr int LS027_CLOCK_DOT_MIN = 1;
@@ -116,9 +123,15 @@ static bool g_toast_visible = false;
 static uint32_t g_toast_start_ms = 0;
 static bool g_invert = false; // 测试图以外页面的反色
 static int g_font_index = 0;
-static int g_clock_sec = -1;
 static int g_clock_dot = 4;
-static uint32_t g_last_clock_ms = 0;
+static uint32_t g_next_clock_ms = 0;
+static char g_clock_text[16] = "";
+static char g_clock_date[24] = "";
+static uint32_t g_saved_cpu_mhz = 0; // 非 0 表示时钟页已降频
+static int g_bat_mv = 0;
+static int g_bat_level = -1;
+static bool g_bat_sampled = false;
+static uint32_t g_bat_ms = 0;
 enum class PxTimerPhase : uint8_t {
     Setup = 0,
     Running,
@@ -824,23 +837,114 @@ static bool pollPxTimer() {
     return expired;
 }
 
-static void drawPxClock() {
-    const int dot = g_clock_dot;
+static bool clockActive() {
+    return g_app_open && g_ok && g_pattern == Ls027Pattern::PxClock && !g_cleared &&
+           !overlayVisible();
+}
+
+static void syncClockPower() {
+    const bool low = clockActive();
+    if (low && g_saved_cpu_mhz == 0) {
+        const uint32_t mhz = getCpuFrequencyMhz();
+        if (mhz > LS027_CLOCK_CPU_MHZ && setCpuFrequencyMhz(LS027_CLOCK_CPU_MHZ)) {
+            g_saved_cpu_mhz = mhz;
+        }
+    } else if (!low && g_saved_cpu_mhz != 0) {
+        setCpuFrequencyMhz(g_saved_cpu_mhz);
+        g_saved_cpu_mhz = 0;
+    }
+}
+
+// 按间隔采样电池，返回显示内容是否变化
+static bool sampleClockBattery() {
+    const uint32_t now = millis();
+    if (g_bat_sampled && now - g_bat_ms < LS027_BAT_MS) {
+        return false;
+    }
+    g_bat_sampled = true;
+    g_bat_ms = now;
+    int sum = 0;
+    for (int i = 0; i < LS027_BAT_SAMPLES; ++i) {
+        sum += M5Cardputer.Power.getBatteryVoltage();
+    }
+    int mv = sum / LS027_BAT_SAMPLES;
+    int level = -1;
+    if (mv > 0) {
+        // 小幅抖动做平滑，插拔充电器这类跳变直接跟随
+        if (g_bat_mv > 0 && abs(mv - g_bat_mv) < 100) {
+            mv = (g_bat_mv * 3 + mv + 2) / 4;
+        }
+        // 与 M5Unified 的 ADC 电量换算一致，保证百分比和电压对应
+        level = constrain((mv - 3300) * 100 / 800, 0, 100);
+    } else {
+        mv = 0;
+    }
+    const bool changed = level != g_bat_level || (mv + 5) / 10 != (g_bat_mv + 5) / 10;
+    g_bat_mv = mv;
+    g_bat_level = level;
+    return changed;
+}
+
+// 读取时间并把下一拍对齐到整秒
+static void readClockText(char* text, const size_t text_len, char* date, const size_t date_len) {
     struct tm timeinfo{};
     const char* source = "none";
-    char text[16];
+    uint32_t wait = LS027_CLOCK_MS;
     if (readLs027Time(timeinfo, source)) {
-        snprintf(text, sizeof(text), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
+        if (strcmp(source, "NTP") == 0) {
+            // 用同一次取样得到秒和毫秒，避免跨秒时多等一拍
+            struct timeval tv{};
+            gettimeofday(&tv, nullptr);
+            localtime_r(&tv.tv_sec, &timeinfo);
+            // 越过整秒几毫秒再读，避免读到同一秒
+            wait = LS027_CLOCK_MS - static_cast<uint32_t>(tv.tv_usec / 1000) + 5;
+        }
+        snprintf(text, text_len, "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min,
                  timeinfo.tm_sec);
-        g_clock_sec = timeinfo.tm_sec;
-        char date[24];
-        snprintf(date, sizeof(date), "%04d-%02d-%02d", timeinfo.tm_year + 1900,
+        snprintf(date, date_len, "%04d-%02d-%02d", timeinfo.tm_year + 1900,
                  timeinfo.tm_mon + 1, timeinfo.tm_mday);
-        drawPixelTimePage("TIME", text, date, nullptr, dot);
     } else {
-        g_clock_sec = -2;
-        drawPixelTimePage("TIME", "--:--:--", "NO TIME", "set time in Time app", dot);
+        snprintf(text, text_len, "--:--:--");
+        snprintf(date, date_len, "NO TIME");
     }
+    g_next_clock_ms = millis() + wait;
+}
+
+static void drawPxClock() {
+    readClockText(g_clock_text, sizeof(g_clock_text), g_clock_date, sizeof(g_clock_date));
+    const bool valid = g_clock_text[0] != '-';
+    drawPixelTimePage("TIME", g_clock_text, g_clock_date,
+                      valid ? nullptr : "set time in Time app", g_clock_dot);
+    sampleClockBattery();
+    ls027UiBattery(g_lcd, g_bat_level, g_bat_mv);
+}
+
+// 每秒一拍只重画变化的字符；返回 false 表示需要整页重画
+static bool updatePxClock() {
+    char text[sizeof(g_clock_text)];
+    char date[sizeof(g_clock_date)];
+    readClockText(text, sizeof(text), date, sizeof(date));
+    if (strcmp(date, g_clock_date) != 0) {
+        return false;
+    }
+    const int dot = g_clock_dot;
+    const int pitch = dot + LS027_PX_GAP;
+    const int x = (LS027_W - pixelTextWidth(text, dot)) / 2;
+    const int y = pixelTextY(dot);
+    for (int i = 0; text[i] != '\0'; ++i) {
+        if (text[i] == g_clock_text[i]) {
+            continue;
+        }
+        const int gx = x + i * LS027_CLASSIC_W * pitch;
+        const char glyph[2] = {text[i], '\0'};
+        g_lcd.fillRect(gx, y, 5 * pitch, LS027_CLASSIC_H * pitch, LS027_WHITE);
+        drawPixelText(gx, y, glyph, dot);
+        g_clock_text[i] = text[i];
+    }
+    if (sampleClockBattery()) {
+        ls027UiBattery(g_lcd, g_bat_level, g_bat_mv);
+    }
+    return true;
 }
 
 static void applyPattern() {
@@ -980,6 +1084,7 @@ static void clearPanelWhite() {
 
 // 按当前状态重画外接屏：帮助 / 接线页优先，其次是内容页和临时提示
 static void renderPanel() {
+    syncClockPower();
     if (!g_ok) {
         return;
     }
@@ -1107,7 +1212,6 @@ static void cyclePattern(const Ls027Pattern pattern) {
     g_cleared = false;
     g_invert = false;
     g_toast_visible = false;
-    g_last_clock_ms = millis();
     g_last_anim_ms = millis();
     setDispPin(true);
     if (pattern == Ls027Pattern::Test) {
@@ -1132,6 +1236,9 @@ void enterLs027App() {
     g_test = Ls027Test::Grid;
     g_test_invert = false;
     g_refresh_count = 0;
+    g_bat_sampled = false;
+    g_bat_mv = 0;
+    g_bat_level = -1;
     startPanel();
 }
 
@@ -1141,6 +1248,7 @@ void leaveLs027App() {
     g_view = Ls027View::Live;
     g_toast_visible = false;
     g_app_open = false;
+    syncClockPower();
     resetPxStopwatch();
     resetPxTimer();
     if (panelSupported()) {
@@ -1155,6 +1263,27 @@ void updateLs027App() {
     }
     const uint32_t now = millis();
     const bool timer_expired = pollPxTimer();
+    syncClockPower();
+    if (clockActive()) {
+        if (static_cast<int32_t>(now - g_next_clock_ms) < 0) {
+            return;
+        }
+        // 其它 App 或截图提示音留下的功放在这里关掉
+        if (g_tm_beeps == 0 && M5Cardputer.Speaker.isRunning() &&
+            !M5Cardputer.Speaker.isPlaying()) {
+            releaseSpeakerQuiet();
+        }
+        // 每拍只写一次屏，VCOM 随这一拍翻转；提示到期也并入这一拍
+        if (g_toast_visible && now - g_toast_start_ms >= LS027_TOAST_MS) {
+            g_toast_visible = false;
+            renderPanel();
+        } else if (updatePxClock()) {
+            refreshPanel();
+        } else {
+            renderPanel();
+        }
+        return;
+    }
     if (g_toast_visible && now - g_toast_start_ms >= LS027_TOAST_MS) {
         g_toast_visible = false;
         renderPanel();
@@ -1206,17 +1335,6 @@ void updateLs027App() {
                 redraw = true;
             }
             if (redraw) {
-                renderPanel();
-                return;
-            }
-        } else if (g_pattern == Ls027Pattern::PxClock &&
-                   now - g_last_clock_ms >= LS027_CLOCK_MS) {
-            struct tm timeinfo{};
-            const char* source = "none";
-            const bool ok = readLs027Time(timeinfo, source);
-            const int sec = ok ? timeinfo.tm_sec : -2;
-            g_last_clock_ms = now;
-            if (sec != g_clock_sec) {
                 renderPanel();
                 return;
             }
@@ -1483,6 +1601,28 @@ bool handleLs027Back() {
 
 bool isLs027DisplayBlanked() {
     return g_display_blanked;
+}
+
+bool idleLs027Clock() {
+    if (!clockActive()) {
+        return false;
+    }
+    if (!BTNGO_USE_KEYBOARD || g_tm_beeps > 0 ||
+        M5.getBoard() != m5::board_t::board_M5CardputerADV) {
+        delay(LS027_CLOCK_POLL_MS);
+        return true;
+    }
+    // 主循环停到下一拍；期间只看键盘中断脚，有按键立刻返回
+    do {
+        const int32_t left = static_cast<int32_t>(g_next_clock_ms - millis());
+        if (left <= 0) {
+            break;
+        }
+        delay(left < static_cast<int32_t>(LS027_CLOCK_POLL_MS)
+                  ? static_cast<uint32_t>(left)
+                  : LS027_CLOCK_POLL_MS);
+    } while (digitalRead(LS027_KEY_INT) != LOW);
+    return true;
 }
 
 bool isLs027StopwatchActive() {

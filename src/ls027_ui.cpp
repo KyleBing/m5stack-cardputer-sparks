@@ -416,6 +416,39 @@ void ls027UiToast(Adafruit_GFX& lcd, const char* text) {
     asciiText(lcd, x + 11, y + 7, text, kWhite);
 }
 
+void ls027UiBattery(Adafruit_GFX& lcd, const int level, const int mv) {
+    // 与机身顶栏同款：正极朝左，从远离正极的一侧开始填
+    constexpr int kSegs = 5;
+    constexpr int kSegW = 4;
+    constexpr int kSegH = 10;
+    constexpr int kGap = 2;
+    constexpr int kInset = 3; // 2px 边框 + 1px 空隙
+    constexpr int kBodyW = kSegs * kSegW + (kSegs - 1) * kGap + kInset * 2;
+    constexpr int kBodyH = kSegH + kInset * 2;
+    constexpr int kHeadW = 3;
+    constexpr int kY = 8;
+    constexpr int kBodyX = kW - kEdge - kBodyW;
+    constexpr int kHeadX = kBodyX - kHeadW;
+
+    lcd.fillRect(kW / 2, kY, kW / 2, kBodyH, kWhite);
+    lcd.fillRect(kHeadX, kY + 5, kHeadW, kBodyH - 10, kBlack);
+    lcd.drawRect(kBodyX, kY, kBodyW, kBodyH, kBlack);
+    lcd.drawRect(kBodyX + 1, kY + 1, kBodyW - 2, kBodyH - 2, kBlack);
+
+    char text[16];
+    if (level < 0) {
+        snprintf(text, sizeof(text), "--%%");
+    } else {
+        const int filled = (level + 19) / 20;
+        for (int i = kSegs - filled; i < kSegs; ++i) {
+            lcd.fillRect(kBodyX + kInset + i * (kSegW + kGap), kY + kInset, kSegW, kSegH, kBlack);
+        }
+        const int cv = (mv + 5) / 10;
+        snprintf(text, sizeof(text), "%d.%02dV %d%%", cv / 100, cv % 100, level);
+    }
+    asciiText(lcd, kHeadX - 6 - asciiWidth(text, 2), kY + 1, text);
+}
+
 void ls027UiHelp(Adafruit_GFX& lcd, const int page, const char* back_key,
                  const Ls027UiStatus& status) {
     drawPageFrame(lcd, "帮助", page == 0 ? "LS027 快捷键" : "LS027 状态与说明");
