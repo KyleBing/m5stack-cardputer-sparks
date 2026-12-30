@@ -23,7 +23,7 @@ static constexpr int LS027_SHOT_W = 400;
 static constexpr int LS027_SHOT_H = 240;
 bool readLs027ShotRow(int y, uint8_t* rgb);
 void showLs027ShotFeedback(bool ok);
-// 时钟页省电等待：阻塞到下一秒或有按键；不在时钟页返回 false
+// 时钟页省电等待：light sleep 到下一秒或有按键；不在时钟页返回 false
 bool idleLs027Clock();
 // 秒表快刷中：主循环不要再 delay，尽量抬高毫秒刷新
 bool isLs027StopwatchActive();

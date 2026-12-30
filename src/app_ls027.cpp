@@ -1,5 +1,7 @@
 #include "app_ls027.h"
 #include "app_common.h"
+#include "app_connectivity.h"
+#include "app_countdown.h"
 #include "app_ex_i2c.h"
 #include "app_header.h"
 #include "ls027_ui.h"
@@ -9,6 +11,11 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <WiFi.h>
+#include <driver/gpio.h>
+#include <esp_sleep.h>
+#include <soc/gpio_struct.h>
+#include <soc/usb_serial_jtag_reg.h>
 #include <sys/time.h>
 
 int ls027GfxFontCount();
@@ -35,7 +42,16 @@ static constexpr uint32_t LS027_CLOCK_MS = 1000;
 static constexpr uint32_t LS027_CLOCK_CPU_MHZ = 80; // 再低会改变 APB，影响 SPI / I2C
 static constexpr uint32_t LS027_CLOCK_POLL_MS = 20;
 static constexpr int LS027_KEY_INT = 11; // TCA8418 INT，低电平表示有按键事件
-static constexpr uint32_t LS027_BAT_MS = 10000;
+static constexpr int LS027_BTNA_PIN = 0;  // 侧边 BtnA，低电平按下
+static constexpr uint32_t LS027_BAT_MS = 60000;
+static constexpr uint32_t LS027_I2C_HZ = 400000;
+static constexpr uint8_t LS027_BMI270_CHIP_ID = 0x24;
+static constexpr uint8_t LS027_BMI270_PWR_CONF = 0x7C;
+static constexpr uint8_t LS027_BMI270_PWR_CTRL = 0x7D;
+static constexpr uint8_t LS027_ES8311_ADDR = 0x18;
+static constexpr uint8_t LS027_TCA8418_ADDR = 0x34;
+static constexpr uint8_t LS027_TCA8418_INT_STAT = 0x02;
+static constexpr uint8_t LS027_TCA8418_KEY_LCK_EC = 0x03;
 static constexpr int LS027_BAT_SAMPLES = 8;
 static constexpr uint32_t LS027_TOAST_MS = 1500;
 static constexpr int LS027_PX_GAP = 1; // 点阵字相邻点之间留 1px
@@ -123,11 +139,22 @@ static bool g_toast_visible = false;
 static uint32_t g_toast_start_ms = 0;
 static bool g_invert = false; // 测试图以外页面的反色
 static int g_font_index = 0;
-static int g_clock_dot = 4;
+static int g_clock_dot = 5;
 static uint32_t g_next_clock_ms = 0;
 static char g_clock_text[16] = "";
 static char g_clock_date[24] = "";
 static uint32_t g_saved_cpu_mhz = 0; // 非 0 表示时钟页已降频
+static bool g_clock_power_on = false;
+static bool g_usb_online = false;
+static bool g_show_unplug = false;
+static time_t g_unplug_epoch = 0;
+static uint32_t g_unplug_ms = 0;
+static int g_unplug_mv = 0;
+static int g_unplug_level = -1;
+static char g_unplug_line[48] = "";
+static uint8_t g_bmi_addr = 0;
+static uint8_t g_bmi_pwr_ctrl = 0x0E;
+static bool g_imu_suspended = false;
 static int g_bat_mv = 0;
 static int g_bat_level = -1;
 static bool g_bat_sampled = false;
@@ -842,17 +869,274 @@ static bool clockActive() {
            !overlayVisible();
 }
 
-static void syncClockPower() {
-    const bool low = clockActive();
-    if (low && g_saved_cpu_mhz == 0) {
-        const uint32_t mhz = getCpuFrequencyMhz();
-        if (mhz > LS027_CLOCK_CPU_MHZ && setCpuFrequencyMhz(LS027_CLOCK_CPU_MHZ)) {
-            g_saved_cpu_mhz = mhz;
-        }
-    } else if (!low && g_saved_cpu_mhz != 0) {
+static m5::IMU_Base* clockImuInstance() {
+    if (!M5.Imu.isEnabled() || M5.Imu.getType() != m5::imu_bmi270) {
+        return nullptr;
+    }
+    return M5.Imu.getImuInstancePtr(0);
+}
+
+static void suspendClockImu() {
+    if (g_imu_suspended) {
+        return;
+    }
+    m5::IMU_Base* imu = clockImuInstance();
+    if (imu == nullptr) {
+        return;
+    }
+    g_bmi_addr = imu->getAddress();
+    if (imu->readRegister8(0x00) != LS027_BMI270_CHIP_ID) {
+        g_bmi_addr = 0;
+        return;
+    }
+    g_bmi_pwr_ctrl = imu->readRegister8(LS027_BMI270_PWR_CTRL);
+    imu->writeRegister8(LS027_BMI270_PWR_CTRL, 0x00);
+    imu->writeRegister8(LS027_BMI270_PWR_CONF, 0x01); // advanced power save
+    g_imu_suspended = true;
+}
+
+static void resumeClockImu() {
+    if (!g_imu_suspended) {
+        return;
+    }
+    m5::IMU_Base* imu = clockImuInstance();
+    if (imu != nullptr) {
+        imu->writeRegister8(LS027_BMI270_PWR_CONF, 0x00);
+        delay(1);
+        imu->writeRegister8(LS027_BMI270_PWR_CTRL, g_bmi_pwr_ctrl != 0 ? g_bmi_pwr_ctrl : 0x0E);
+    } else if (g_bmi_addr != 0) {
+        M5.In_I2C.writeRegister8(g_bmi_addr, LS027_BMI270_PWR_CONF, 0x00, LS027_I2C_HZ);
+        delay(1);
+        M5.In_I2C.writeRegister8(g_bmi_addr, LS027_BMI270_PWR_CTRL,
+                                 g_bmi_pwr_ctrl != 0 ? g_bmi_pwr_ctrl : 0x0E, LS027_I2C_HZ);
+    }
+    g_imu_suspended = false;
+}
+
+// ADV 关扬声器时库不会真正关掉 ES8311，时钟页手动进待机
+static void powerDownClockCodec() {
+    if (M5Cardputer.Mic.isRunning()) {
+        M5Cardputer.Mic.end();
+    }
+    releaseSpeakerQuiet();
+    if (!M5.In_I2C.scanID(LS027_ES8311_ADDR, LS027_I2C_HZ)) {
+        return;
+    }
+    M5.In_I2C.writeRegister8(LS027_ES8311_ADDR, 0x12, 0x02, LS027_I2C_HZ); // PDN_DAC
+    M5.In_I2C.writeRegister8(LS027_ES8311_ADDR, 0x0E, 0x6A, LS027_I2C_HZ); // PDN PGA / modulator
+    M5.In_I2C.writeRegister8(LS027_ES8311_ADDR, 0x0D, 0xFC, LS027_I2C_HZ); // analog power down
+    M5.In_I2C.writeRegister8(LS027_ES8311_ADDR, 0x00, 0x1F, LS027_I2C_HZ); // CSM off
+}
+
+static void enterClockPower() {
+    if (g_clock_power_on) {
+        return;
+    }
+    const uint32_t mhz = getCpuFrequencyMhz();
+    if (mhz > LS027_CLOCK_CPU_MHZ && setCpuFrequencyMhz(LS027_CLOCK_CPU_MHZ)) {
+        g_saved_cpu_mhz = mhz;
+    }
+    if (WiFi.getMode() != WIFI_OFF) {
+        forceShutdownStaWifi();
+    }
+    powerDownClockCodec();
+    suspendClockImu();
+    g_clock_power_on = true;
+}
+
+static void leaveClockPower() {
+    if (!g_clock_power_on) {
+        return;
+    }
+    resumeClockImu();
+    if (g_saved_cpu_mhz != 0) {
         setCpuFrequencyMhz(g_saved_cpu_mhz);
         g_saved_cpu_mhz = 0;
     }
+    g_clock_power_on = false;
+}
+
+static void syncClockPower() {
+    if (clockActive()) {
+        enterClockPower();
+    } else {
+        leaveClockPower();
+    }
+}
+
+static uint8_t tca8418EventCount() {
+    return M5.In_I2C.readRegister8(LS027_TCA8418_ADDR, LS027_TCA8418_KEY_LCK_EC, LS027_I2C_HZ) &
+           0x0F;
+}
+
+// 不要把键盘 INT 改成电平中断：CHANGE 回调会被连续打爆，可能直接复位回菜单。
+// light sleep 后若 FIFO 里还有事件，用 GPIO 状态位补一次边沿中断。
+static void kickLs027KeyboardIsr() {
+    if (tca8418EventCount() == 0) {
+        if (digitalRead(LS027_KEY_INT) == LOW) {
+            M5.In_I2C.writeRegister8(LS027_TCA8418_ADDR, LS027_TCA8418_INT_STAT, 0x01, LS027_I2C_HZ);
+        }
+        return;
+    }
+    GPIO.status_w1ts = (1u << LS027_KEY_INT);
+    delay(1);
+}
+
+// USB-JTAG 在主机 SOF 下帧号会跳；拔掉后帧号停住。充电器没有 SOF，判断不到。
+static bool usbHostConnected() {
+    static bool inited = false;
+    static uint32_t last_fram = 0;
+    static uint32_t last_change_ms = 0;
+    uint32_t fram = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7FFu;
+    const uint32_t now = millis();
+    if (!inited) {
+        delay(2);
+        const uint32_t fram2 = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7FFu;
+        inited = true;
+        last_fram = fram2;
+        if (fram2 != fram) {
+            last_change_ms = now;
+            return true;
+        }
+        return false;
+    }
+    if (fram != last_fram) {
+        last_fram = fram;
+        last_change_ms = now;
+        return true;
+    }
+    return last_change_ms != 0 && (now - last_change_ms) < 50;
+}
+
+static void formatBatterySnapshot(char* out, const size_t out_len, const int mv, const int level) {
+    if (level < 0 || mv <= 0) {
+        snprintf(out, out_len, "--");
+        return;
+    }
+    const int cv = (mv + 5) / 10;
+    snprintf(out, out_len, "%d.%02dV %d%%", cv / 100, cv % 100, level);
+}
+
+static void formatUnplugLine(char* out, const size_t out_len) {
+    const uint32_t elapsed = (millis() - g_unplug_ms) / 1000u;
+    const unsigned hours = elapsed / 3600u;
+    const unsigned minutes = (elapsed / 60u) % 60u;
+    const unsigned seconds = elapsed % 60u;
+    char bat[16];
+    formatBatterySnapshot(bat, sizeof(bat), g_unplug_mv, g_unplug_level);
+    if (g_unplug_epoch > 1600000000) {
+        struct tm local_tm{};
+        localtime_r(&g_unplug_epoch, &local_tm);
+        snprintf(out, out_len, "OFF %02d:%02d:%02d  RUN %02u:%02u:%02u  %s", local_tm.tm_hour,
+                 local_tm.tm_min, local_tm.tm_sec, hours, minutes, seconds, bat);
+    } else {
+        snprintf(out, out_len, "OFF --:--:--  RUN %02u:%02u:%02u  %s", hours, minutes, seconds, bat);
+    }
+}
+
+static void drawClockUnplugStatus() {
+    if (!g_show_unplug) {
+        g_unplug_line[0] = '\0';
+        return;
+    }
+    formatUnplugLine(g_unplug_line, sizeof(g_unplug_line));
+    g_lcd.fillRect(0, LS027_H - 18, LS027_W, 18, LS027_WHITE);
+    drawCenteredLabel(LS027_H - 16, 1, g_unplug_line);
+}
+
+// 读一次电池电压和电量，不做 1 分钟节流
+static void readClockBatteryNow(int& mv, int& level) {
+    int sum = 0;
+    for (int i = 0; i < LS027_BAT_SAMPLES; ++i) {
+        sum += M5Cardputer.Power.getBatteryVoltage();
+    }
+    mv = sum / LS027_BAT_SAMPLES;
+    if (mv > 0) {
+        // 与 M5Unified 的 ADC 电量换算一致，保证百分比和电压对应
+        level = constrain((mv - 3300) * 100 / 800, 0, 100);
+    } else {
+        mv = 0;
+        level = -1;
+    }
+}
+
+static void clearUnplugSnapshot() {
+    g_show_unplug = false;
+    g_unplug_epoch = 0;
+    g_unplug_ms = 0;
+    g_unplug_mv = 0;
+    g_unplug_level = -1;
+    g_unplug_line[0] = '\0';
+}
+
+// USB 主机掉线视为断电；插回后清掉提示并丢掉上次记录
+static bool pollUsbPower() {
+    const bool now_usb = usbHostConnected();
+    bool changed = false;
+    if (now_usb) {
+        if (g_show_unplug) {
+            clearUnplugSnapshot();
+            changed = true;
+        }
+        g_usb_online = true;
+        return changed;
+    }
+    if (g_usb_online) {
+        g_usb_online = false;
+        g_show_unplug = true;
+        g_unplug_ms = millis();
+        g_unplug_epoch = 0;
+        struct tm timeinfo{};
+        const char* source = "none";
+        if (readLs027Time(timeinfo, source)) {
+            g_unplug_epoch = mktime(&timeinfo);
+        }
+        // 充电电压会偏高，稍等再采样断电瞬间的电池读数
+        delay(50);
+        readClockBatteryNow(g_unplug_mv, g_unplug_level);
+        g_bat_mv = g_unplug_mv;
+        g_bat_level = g_unplug_level;
+        g_bat_sampled = true;
+        g_bat_ms = millis();
+        changed = true;
+    }
+    return changed;
+}
+
+// gpio_wakeup_enable() 会把脚的中断类型改成电平触发。
+// GPIO11 上挂着 TCA8418 的 CHANGE ISR；INT 保持低电平时会连续进中断，
+// 约 300 ms 后 interrupt WDT 复位，看起来像回到主菜单。
+static void restoreLs027KeyboardIrq() {
+    const gpio_num_t key_int = static_cast<gpio_num_t>(LS027_KEY_INT);
+    gpio_wakeup_disable(key_int);
+    gpio_set_intr_type(key_int, GPIO_INTR_ANYEDGE);
+    gpio_intr_enable(key_int);
+}
+
+static bool clockLightSleepMs(const uint32_t ms) {
+    if (ms < 15) {
+        return false;
+    }
+    const gpio_num_t key_int = static_cast<gpio_num_t>(LS027_KEY_INT);
+    const gpio_num_t btn_a = static_cast<gpio_num_t>(LS027_BTNA_PIN);
+    pinMode(LS027_KEY_INT, INPUT_PULLUP);
+    // 先关掉键盘 ISR，再改成 light sleep 需要的低电平唤醒
+    gpio_intr_disable(key_int);
+    const bool gpio_ok = gpio_wakeup_enable(key_int, GPIO_INTR_LOW_LEVEL) == ESP_OK &&
+                         gpio_wakeup_enable(btn_a, GPIO_INTR_LOW_LEVEL) == ESP_OK &&
+                         esp_sleep_enable_gpio_wakeup() == ESP_OK;
+    const bool timer_ok =
+        esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(ms) * 1000ULL) == ESP_OK;
+    esp_err_t err = ESP_FAIL;
+    if (gpio_ok && timer_ok) {
+        err = esp_light_sleep_start();
+    }
+    gpio_wakeup_disable(btn_a);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+    // 先恢复边沿中断，再重新打开 ISR，避免 INT 仍为低时电平中断打爆
+    restoreLs027KeyboardIrq();
+    return gpio_ok && timer_ok && err == ESP_OK;
 }
 
 // 按间隔采样电池，返回显示内容是否变化
@@ -863,21 +1147,15 @@ static bool sampleClockBattery() {
     }
     g_bat_sampled = true;
     g_bat_ms = now;
-    int sum = 0;
-    for (int i = 0; i < LS027_BAT_SAMPLES; ++i) {
-        sum += M5Cardputer.Power.getBatteryVoltage();
-    }
-    int mv = sum / LS027_BAT_SAMPLES;
+    int mv = 0;
     int level = -1;
+    readClockBatteryNow(mv, level);
     if (mv > 0) {
         // 小幅抖动做平滑，插拔充电器这类跳变直接跟随
         if (g_bat_mv > 0 && abs(mv - g_bat_mv) < 100) {
             mv = (g_bat_mv * 3 + mv + 2) / 4;
+            level = constrain((mv - 3300) * 100 / 800, 0, 100);
         }
-        // 与 M5Unified 的 ADC 电量换算一致，保证百分比和电压对应
-        level = constrain((mv - 3300) * 100 / 800, 0, 100);
-    } else {
-        mv = 0;
     }
     const bool changed = level != g_bat_level || (mv + 5) / 10 != (g_bat_mv + 5) / 10;
     g_bat_mv = mv;
@@ -911,12 +1189,14 @@ static void readClockText(char* text, const size_t text_len, char* date, const s
 }
 
 static void drawPxClock() {
+    pollUsbPower();
     readClockText(g_clock_text, sizeof(g_clock_text), g_clock_date, sizeof(g_clock_date));
     const bool valid = g_clock_text[0] != '-';
     drawPixelTimePage("TIME", g_clock_text, g_clock_date,
                       valid ? nullptr : "set time in Time app", g_clock_dot);
     sampleClockBattery();
     ls027UiBattery(g_lcd, g_bat_level, g_bat_mv);
+    drawClockUnplugStatus();
 }
 
 // 每秒一拍只重画变化的字符；返回 false 表示需要整页重画
@@ -943,6 +1223,17 @@ static bool updatePxClock() {
     }
     if (sampleClockBattery()) {
         ls027UiBattery(g_lcd, g_bat_level, g_bat_mv);
+    }
+    if (pollUsbPower() || g_show_unplug) {
+        char line[sizeof(g_unplug_line)];
+        if (g_show_unplug) {
+            formatUnplugLine(line, sizeof(line));
+        } else {
+            line[0] = '\0';
+        }
+        if (strcmp(line, g_unplug_line) != 0) {
+            return false;
+        }
     }
     return true;
 }
@@ -1265,6 +1556,10 @@ void updateLs027App() {
     const bool timer_expired = pollPxTimer();
     syncClockPower();
     if (clockActive()) {
+        if (pollUsbPower()) {
+            renderPanel();
+            return;
+        }
         if (static_cast<int32_t>(now - g_next_clock_ms) < 0) {
             return;
         }
@@ -1607,21 +1902,38 @@ bool idleLs027Clock() {
     if (!clockActive()) {
         return false;
     }
-    if (!BTNGO_USE_KEYBOARD || g_tm_beeps > 0 ||
-        M5.getBoard() != m5::board_t::board_M5CardputerADV) {
+    const bool can_sleep = BTNGO_USE_KEYBOARD && g_tm_beeps == 0 &&
+                           M5.getBoard() == m5::board_t::board_M5CardputerADV &&
+                           !M5Cardputer.Speaker.isPlaying() && !M5Cardputer.Mic.isRunning() &&
+                           !isCountdownAlarmRinging() && !usbHostConnected();
+    if (!can_sleep) {
         delay(LS027_CLOCK_POLL_MS);
         return true;
     }
-    // 主循环停到下一拍；期间只看键盘中断脚，有按键立刻返回
+    // 每秒刷新之间的空档 light sleep；键盘 INT / 侧键可立刻唤醒
     do {
         const int32_t left = static_cast<int32_t>(g_next_clock_ms - millis());
         if (left <= 0) {
             break;
         }
-        delay(left < static_cast<int32_t>(LS027_CLOCK_POLL_MS)
-                  ? static_cast<uint32_t>(left)
-                  : LS027_CLOCK_POLL_MS);
-    } while (digitalRead(LS027_KEY_INT) != LOW);
+        if (tca8418EventCount() != 0 || digitalRead(LS027_KEY_INT) == LOW) {
+            kickLs027KeyboardIsr();
+            break;
+        }
+        if (digitalRead(LS027_BTNA_PIN) == LOW) {
+            delay(LS027_CLOCK_POLL_MS); // 侧键按住时避免空转
+            break;
+        }
+        if (!clockLightSleepMs(static_cast<uint32_t>(left))) {
+            delay(left < static_cast<int32_t>(LS027_CLOCK_POLL_MS)
+                      ? static_cast<uint32_t>(left)
+                      : LS027_CLOCK_POLL_MS);
+        }
+    } while (tca8418EventCount() == 0 && digitalRead(LS027_KEY_INT) != LOW &&
+             digitalRead(LS027_BTNA_PIN) != LOW);
+    if (tca8418EventCount() != 0 || digitalRead(LS027_KEY_INT) == LOW) {
+        kickLs027KeyboardIsr();
+    }
     return true;
 }
 
